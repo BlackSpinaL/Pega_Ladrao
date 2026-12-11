@@ -72,7 +72,7 @@ def criar_ou_resetar_sala(codigo_sala, manter_placar=False):
         },
         "vencedor": None,
         "placar": placar_atual,
-        "log": ["🚨 A perseguição começou no Emporium de Southwick! Kelly (Casa 1) vs Harry (Casa 9)."]
+        "log": ["A perseguição começou no Emporium de Southwick! Kelly (Casa 1) vs Harry (Casa 9)."]
     }
 
 def registrar_log(estado, texto):
@@ -84,22 +84,22 @@ def checar_vitoria(estado):
     if estado["policial_pos"] >= estado["ladrao_pos"]:
         estado["vencedor"] = "policial"
         estado["placar"]["policial"] += 1
-        registrar_log(estado, "🚔 CAPTURADO! Keystone Kelly prendeu Harry Hooligan!")
+        registrar_log(estado, "CAPTURADO! Keystone Kelly prendeu Harry Hooligan!")
         return True
     if estado["ladrao_pos"] >= 60:
         estado["ladrao_pos"] = 60
         estado["vencedor"] = "ladrao"
         estado["placar"]["ladrao"] += 1
-        registrar_log(estado, "🏃 FUGA! Harry Hooligan escapou pelo terraço!")
+        registrar_log(estado, "FUGA! Harry Hooligan escapou pelo terraço!")
         return True
     return False
 
 def aplicar_efeito_casa(estado, jogador, dado):
     pos = estado[f"{jogador}_pos"]
-    nome_jogador = "👮 Kelly" if jogador == "policial" else "🦹 Harry"
+    nome_jogador = "Kelly" if jogador == "policial" else "Harry"
     if pos in (8, 23, 38):
         estado[f"{jogador}_elevador"] = True
-        registrar_log(estado, f"🛗 {nome_jogador} entrou no Elevador (Casa {pos})! Na próxima rodada usará o dado de 0 a 4.")
+        registrar_log(estado, f"{nome_jogador} entrou no Elevador (Casa {pos})! Na próxima rodada usará o dado de 0 a 4.")
         return
     item = estado["itens"].get(pos)
     if not item:
@@ -107,87 +107,87 @@ def aplicar_efeito_casa(estado, jogador, dado):
     if item == "radio":
         if jogador == "policial":
             estado["policial_pos"] += dado
-            registrar_log(estado, f"📻 RÁDIO ANTIGO! Kelly pediu reforços e avançou +{dado} casas extras!")
+            registrar_log(estado, f"RÁDIO ANTIGO! Kelly pediu reforços e avançou +{dado} casas extras!")
         else:
-            registrar_log(estado, "📻 Harry passou pelo Rádio Antigo, mas não sabe operá-lo.")
+            registrar_log(estado, "Harry passou pelo Rádio Antigo, mas não sabe operá-lo.")
     elif item == "mala":
         if jogador == "policial":
             estado["ladrao_pos"] = max(1, estado["ladrao_pos"] - dado)
             del estado["itens"][pos]
-            registrar_log(estado, f"💼 MALA ROUBADA! Kelly recuperou pistas e Harry recuou -{dado} casas!")
+            registrar_log(estado, f"MALA ROUBADA! Kelly recuperou pistas e Harry recuou -{dado} casas!")
         else:
             del estado["itens"][pos]
-            registrar_log(estado, "💼 Harry escondeu a mala roubada! O item sumiu do mapa.")
+            registrar_log(estado, "Harry escondeu a mala roubada! O item sumiu do mapa.")
     elif item == "dinheiro":
         if jogador == "policial":
             estado["pular_turno"]["ladrao"] = True
             del estado["itens"][pos]
-            registrar_log(estado, "💰 SACO DE DINHEIRO! A passagem bloqueou Harry, que perderá a próxima rodada!")
+            registrar_log(estado, "SACO DE DINHEIRO! A passagem bloqueou Harry, que perderá a próxima rodada!")
         else:
             estado["ladrao_pos"] += 2
             del estado["itens"][pos]
-            registrar_log(estado, "💰 Harry pegou o Saco de Dinheiro e ganhou +2 casas de impulso!")
+            registrar_log(estado, "Harry pegou o Saco de Dinheiro e ganhou +2 casas de impulso!")
     elif item == "biplano":
         if jogador == "policial":
             estado["policial_pos"] = max(1, estado["policial_pos"] - dado)
-            registrar_log(estado, f"✈️ BIPLANO! O avião atingiu Kelly, que recuou -{dado} casas!")
+            registrar_log(estado, f"BIPLANO! O avião atingiu Kelly, que recuou -{dado} casas!")
         else:
             estado["ladrao_pos"] += 2
-            registrar_log(estado, "✈️ O Biplano deu cobertura aérea para Harry (+2 casas)!")
+            registrar_log(estado, "O Biplano deu cobertura aérea para Harry (+2 casas)!")
     elif item == "carrinho":
         if jogador == "policial":
             estado["ladrao_pos"] += dado
-            registrar_log(estado, f"🛒 CARRINHO DE COMPRAS! Kelly tropeçou e Harry ganhou +{dado} casas de vantagem!")
+            registrar_log(estado, f"CARRINHO DE COMPRAS! Kelly tropeçou e Harry ganhou +{dado} casas de vantagem!")
         else:
             estado["ladrao_pos"] += 4
-            registrar_log(estado, "🛒 Harry subiu no Carrinho de Compras e deslizou +4 casas!")
+            registrar_log(estado, "Harry subiu no Carrinho de Compras e deslizou +4 casas!")
     elif item == "bola":
         estado["pular_turno"][jogador] = True
-        registrar_log(estado, f"🏐 BOLA DE PRAIA! {nome_jogador} escorregou e perderá a próxima rodada!")
+        registrar_log(estado, f"BOLA DE PRAIA! {nome_jogador} escorregou e perderá a próxima rodada!")
     elif item == "surpresa":
         del estado["itens"][pos]
         sorte = random.choice((True, False))
         if jogador == "policial":
             if sorte:
                 estado["policial_pos"] += 4
-                registrar_log(estado, "❓ BLOCO SURPRESA (SORTE)! Helicóptero iluminou o telhado: Kelly +4 casas!")
+                registrar_log(estado, "BLOCO SURPRESA (SORTE)! Helicóptero iluminou o telhado: Kelly +4 casas!")
             else:
                 estado["policial_pos"] = max(1, estado["policial_pos"] - 3)
-                registrar_log(estado, "❓ BLOCO SURPRESA (AZAR)! Fumaça da chaminé: Kelly recuou -3 casas!")
+                registrar_log(estado, "BLOCO SURPRESA (AZAR)! Fumaça da chaminé: Kelly recuou -3 casas!")
         else:
             if sorte:
                 estado["ladrao_pos"] += 3
-                registrar_log(estado, "❓ BLOCO SURPRESA (SORTE)! Corda de fuga: Harry avançou +3 casas!")
+                registrar_log(estado, "BLOCO SURPRESA (SORTE)! Corda de fuga: Harry avançou +3 casas!")
             else:
                 estado["pular_turno"]["ladrao"] = True
-                registrar_log(estado, "❓ BLOCO SURPRESA (AZAR)! O saco rasgou e Harry perderá 1 turno!")
+                registrar_log(estado, "BLOCO SURPRESA (AZAR)! O saco rasgou e Harry perderá 1 turno!")
 
 def executar_jogada(estado, jogador):
-    nome_jogador = "👮 Kelly" if jogador == "policial" else "🦹 Harry"
+    nome_jogador = "Kelly" if jogador == "policial" else "Harry"
     proximo = "ladrao" if jogador == "policial" else "policial"
     if estado[f"{jogador}_elevador"]:
         dado_elev = random.randint(0, 4)
         estado[f"{jogador}_elevador"] = False
         destinos = {1: 8, 2: 23, 3: 38, 4: 46}
         if dado_elev == 0:
-            registrar_log(estado, f"🛗 {nome_jogador} tirou 0 no Elevador! Emperrou e ficou no mesmo lugar.")
+            registrar_log(estado, f"{nome_jogador} tirou 0 no Elevador! Emperrou e ficou no mesmo lugar.")
         else:
             nova_casa = destinos[dado_elev]
             estado[f"{jogador}_pos"] = nova_casa
             nome_andar = f"{dado_elev}º Andar" if dado_elev <= 3 else "Terraço"
-            registrar_log(estado, f"🛗 {nome_jogador} tirou {dado_elev} no Elevador e foi direto para o {nome_andar} (Casa {nova_casa})!")
+            registrar_log(estado, f"{nome_jogador} tirou {dado_elev} no Elevador e foi direto para o {nome_andar} (Casa {nova_casa})!")
     else:
         dado = random.randint(1, 6)
         estado[f"{jogador}_pos"] += dado
-        registrar_log(estado, f"🎲 {nome_jogador} tirou {dado} e foi para a Casa {min(60, estado[f'{jogador}_pos'])}.")
+        registrar_log(estado, f"{nome_jogador} tirou {dado} e foi para a Casa {min(60, estado[f'{jogador}_pos'])}.")
         if not checar_vitoria(estado):
             aplicar_efeito_casa(estado, jogador, dado)
     if checar_vitoria(estado):
         return
     if estado["pular_turno"][proximo]:
         estado["pular_turno"][proximo] = False
-        nome_prox = "👮 Kelly" if proximo == "policial" else "🦹 Harry"
-        registrar_log(estado, f"⏭️ {nome_prox} perdeu a vez por causa do obstáculo! Jogue novamente.")
+        nome_prox = "Kelly" if proximo == "policial" else "Harry"
+        registrar_log(estado, f"{nome_prox} perdeu a vez por causa do obstáculo! Jogue novamente.")
     else:
         estado["turno"] = proximo
 
@@ -214,20 +214,27 @@ def renderizar_tabuleiro(estado, bg, sprites):
 
 bg_img, sprites_dict = carregar_assets()
 
-with st.sidebar:
-    st.title("🕹️ Sala Online")
-    codigo_sala = st.text_input("Código da Sala (compartilhe com seu amigo):", value="SALA1").strip().upper()
-    papel = st.radio(
-        "Escolha seu Personagem:",
-        ("policial", "ladrao"),
-        format_func=lambda x: "👮 Keystone Kelly (Policial)" if x == "policial" else "🦹 Harry Hooligan (Ladrão)"
-    )
-    if codigo_sala not in salas:
-        criar_ou_resetar_sala(codigo_sala)
-    estado = salas[codigo_sala]
-    st.divider()
-    st.subheader("🏆 Placar da Sala")
-    col_p1, col_p2 = st.columns(2)
-    col_p1.metric("👮 Kelly", estado["placar"]["policial"])
-    col_p2.metric("🦹 Harry", estado["placar"]["ladrao"])
-    if st.button("🔄 Nova Partida (Mesma Sala)", use_container_width=True):
+st.sidebar.title("Sala Online")
+codigo_sala = st.sidebar.text_input("Código da Sala:", value="SALA1").strip().upper()
+papel = st.sidebar.radio(
+    "Escolha seu Personagem:",
+    ("policial", "ladrao"),
+    format_func=lambda x: "Keystone Kelly (Policial)" if x == "policial" else "Harry Hooligan (Ladrão)"
+)
+
+if codigo_sala not in salas:
+    criar_ou_resetar_sala(codigo_sala)
+estado = salas[codigo_sala]
+
+st.sidebar.divider()
+st.sidebar.subheader("Placar da Sala")
+col_p1, col_p2 = st.sidebar.columns(2)
+col_p1.metric("Kelly", estado["placar"]["policial"])
+col_p2.metric("Harry", estado["placar"]["ladrao"])
+
+if st.sidebar.button("Nova Partida (Mesma Sala)", use_container_width=True):
+    criar_ou_resetar_sala(codigo_sala, manter_placar=True)
+    st.rerun()
+
+st.sidebar.divider()
+with st.sidebar.expander("Regras e Poderes dos Itens"):
