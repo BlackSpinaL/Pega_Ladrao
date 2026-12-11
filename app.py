@@ -78,7 +78,7 @@ def finalizar_turno_casa(estado, jogador):
     if estado["p_pos"] < estado["l_pos"] and estado["l_pos"] < 60:
         if pos in (8, 23, 38):
             estado["decisao_elevador"] = True
-            estado["ultimo_evento"] = f"🛗 {nome} chegou no Elevador (Casa {pos})! Escolha se deseja entrar."
+            estado["ultimo_evento"] = f"🛗 {nome} chegou na porta do Elevador (Casa {pos})! Escolha se deseja entrar."
             return
         elif pos in estado["itens"]:
             item = estado["itens"][pos]
@@ -187,7 +187,6 @@ function getCoord(casa) {{
   const indoEsquerda = (andar === 0 || andar === 2);
 
   if (andar < 3) {{
-    // Centro exato do elevador em x = 50.0% (casas 8, 23, 38)
     let x;
     if (pos === 7) {{
       x = 50.0;
@@ -298,7 +297,7 @@ components.html(html_tabuleiro, height=520)
 col1, col2 = st.columns([1, 1.3])
 with col1:
     st.subheader("🎮 Controles da Partida")
-    st.caption(estado["ultimo_evento"])
+    st.info(estado["ultimo_evento"])
     st.write(f"**Posição:** 👮 Kelly: Casa `{estado['p_pos']}` | 🦹 Harry: Casa `{estado['l_pos']}`")
     if estado["vencedor"]:
         st.success("🎉 Kelly prendeu o ladrão!" if estado["vencedor"] == "policial" else "🚨 Harry escapou pelo terraço!")
@@ -325,11 +324,15 @@ with col1:
                     d = random.randint(0, 4)
                     estado["elev"][vez] = False
                     destinos = {1: 8, 2: 23, 3: 38, 4: 46}
+                    pos_atual = estado["p_pos" if vez == "policial" else "l_pos"]
                     if d == 0:
-                        estado["ultimo_evento"] = f"🛗 {nome_vez} tirou 0 no Elevador! Emperrou."
+                        estado["ultimo_evento"] = f"🛗 {nome_vez} tirou 0 no Elevador! Emperrou e ficou na Casa {pos_atual}."
+                    elif destinos[d] == pos_atual:
+                        estado["ultimo_evento"] = f"🛗 {nome_vez} tirou {d} e o elevador permaneceu no mesmo andar (Casa {pos_atual})."
                     else:
                         estado["p_pos" if vez == "policial" else "l_pos"] = destinos[d]
-                        estado["ultimo_evento"] = f"🛗 {nome_vez} tirou {d} e foi para a Casa {destinos[d]}!"
+                        nome_andar = f"{d}º Andar" if d <= 3 else "Terraço"
+                        estado["ultimo_evento"] = f"🛗 {nome_vez} tirou {d} no Elevador e foi para o {nome_andar} (Casa {destinos[d]})!"
                     passar_turno(estado, vez)
                 else:
                     d = random.randint(1, 6)
