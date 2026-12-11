@@ -17,20 +17,20 @@ def carregar_assets():
     idx = 0
     for r in range(3):
         for c in range(3):
-            left = c * col_w + int(col_w * 0.18)
-            top = r * row_h + int(row_h * 0.08)
+            left = c * col_w + int(col_w * 0.24)
+            top = r * row_h + int(row_h * 0.12)
             right = (c + 1) * col_w - int(col_w * 0.05)
             bottom = (r + 1) * row_h - int(row_h * 0.05)
             crop = sheet.crop((left, top, right, bottom))
             datas = crop.getdata()
             new_data = []
             for item in datas:
-                if item[0] > 235 and item[1] > 235 and item[2] > 235:
+                if item[0] > 230 and item[1] > 230 and item[2] > 230:
                     new_data.append((255, 255, 255, 0))
                 else:
                     new_data.append(item)
             crop.putdata(new_data)
-            tamanho = (68, 68) if nomes[idx] in ("policial", "ladrao") else (48, 48)
+            tamanho = (74, 74) if nomes[idx] in ("policial", "ladrao") else (52, 52)
             sprites[nomes[idx]] = crop.resize(tamanho, Image.Resampling.LANCZOS)
             idx += 1
     return bg, sprites
@@ -39,9 +39,13 @@ def obter_coordenadas(casa, w, h):
     casa = max(1, min(60, casa))
     andar = (casa - 1) // 15
     pos_no_andar = (casa - 1) % 15
-    y_andares = (0.78, 0.56, 0.34, 0.14)
+    y_andares = (0.79, 0.57, 0.35, 0.15)
     y = int(h * y_andares[andar])
-    x_pct = 0.08 + (pos_no_andar / 14.0) * 0.82
+    # Andares pares (0 e 2 = 1º e 3º andar) vão da DIREITA para a ESQUERDA
+    if andar in (0, 2):
+        x_pct = 0.89 - (pos_no_andar / 14.0) * 0.80
+    else:
+        x_pct = 0.09 + (pos_no_andar / 14.0) * 0.80
     x = int(w * x_pct)
     return x, y
 
@@ -93,7 +97,48 @@ def checar_vitoria(estado):
         registrar_log(estado, "FUGA! Harry Hooligan escapou pelo terraço!")
         return True
     return False
-def aplicar_efeito_casa(estado, jogador, dado):
+def renderizar_tabuleiro(estado, bg, sprites, pos_p_override=None, pos_l_override=None):
+    img = bg.copy()
+    w, h = img.size
+    draw = ImageDraw.Draw(img)
+    for c in range(1, 61):
+        cx, cy = obter_coordenadas(c, w, h)
+        eh_elev = c in (8, 23, 38)
+        cor_fundo = (255, 215, 0, 240) if eh_elev else (255, 255, 255, 220)
+        cor_texto = (0, 0, 0, 255)
+        raio = 13
+        draw.ellipse((cx - raio, cy + 28 - raio, cx + raio, cy + 28 + raio), fill=cor_fundo, outline=(20, 20, 20, 255), width=2)
+        texto = str(c)
+        offset_x = -6 if c >= 10 else -3
+        draw.text((cx + offset_x, cy + 22), texto, fill=cor_texto)
+
+    for casa, tipo in estado["itens"].items():
+        ix, iy = obter_coordenadas(casa, w, h)
+        sp = sprites[tipo]
+        img.paste(sp, (ix - sp.width // 2, iy - sp.height // 2 - 4), sp)
+
+    pos_l = pos_l_override if pos_l_override is not None else estado["ladrao_pos"]
+    lx, ly = obter_coordenadas(pos_l, w, h)
+    sp_l = sprites["ladrao"]
+    img.paste(sp_l, (lx - sp_l.width // 2, ly - sp_l.height // 2 - 12), sp_l)
+
+    pos_p = pos_p_override if pos_p_override is not None else estado["policial_pos"]
+    px, py = obter_coordenadas(pos_p, w, h)
+    sp_p = sprites["policial"]
+    img.paste(sp_p, (px - sp_p.width // 2 - 8, py - sp_p.height // 2 - 12), sp_p)
+    return img
+
+def animar_movimento(estado, jogador, inicio, fim, placeholder_img, bg, sprites):
+    passo = 1 if fim >= inicio else -1
+    for casa_temp in range(inicio + passo, fim + passo, passo):
+        if jogador == "policial":
+            frame = renderizar_tabuleiro(estado, bg, sprites, pos_p_override=casa_temp)
+        else:
+            frame = renderizar_tabuleiro(estado, bg, sprites, pos_l_override=casa_temp)
+        placeholder_img.image(frame, use_container_width=True)
+        time.sleep(0.28)
+
+def aplicar_efeito_casa(estado, jogador, dado, placeholder_img, bg, sprites):
     pos = estado[f"{jogador}_pos"]
     nome_jogador = "Kelly" if jogador == "policial" else "Harry"
     if pos in (8, 23, 38):
@@ -105,13 +150,19 @@ def aplicar_efeito_casa(estado, jogador, dado):
         return
     if item == "radio":
         if jogador == "policial":
-            estado["policial_pos"] += dado
+            ant = estado["policial_pos"]
+            novo = min(60, ant + dado)
+            animar_movimento(estado, "policial", ant, novo, placeholder_img, bg, sprites)
+            estado["policial_pos"] = novo
             registrar_log(estado, f"RÁDIO ANTIGO! Kelly pediu reforços e avançou +{dado} casas extras!")
         else:
             registrar_log(estado, "Harry passou pelo Rádio Antigo, mas não sabe operá-lo.")
     elif item == "mala":
         if jogador == "policial":
-            estado["ladrao_pos"] = max(1, estado["ladrao_pos"] - dado)
+            ant = estado["ladrao_pos"]
+            novo = max(1, ant - dado)
+            animar_movimento(estado, "ladrao", ant, novo, placeholder_img, bg, sprites)
+            estado["ladrao_pos"] = novo
             del estado["itens"][pos]
             registrar_log(estado, f"MALA ROUBADA! Kelly recuperou pistas e Harry recuou -{dado} casas!")
         else:
@@ -123,22 +174,37 @@ def aplicar_efeito_casa(estado, jogador, dado):
             del estado["itens"][pos]
             registrar_log(estado, "SACO DE DINHEIRO! A passagem bloqueou Harry, que perderá a próxima rodada!")
         else:
-            estado["ladrao_pos"] += 2
+            ant = estado["ladrao_pos"]
+            novo = min(60, ant + 2)
+            animar_movimento(estado, "ladrao", ant, novo, placeholder_img, bg, sprites)
+            estado["ladrao_pos"] = novo
             del estado["itens"][pos]
             registrar_log(estado, "Harry pegou o Saco de Dinheiro e ganhou +2 casas de impulso!")
     elif item == "biplano":
         if jogador == "policial":
-            estado["policial_pos"] = max(1, estado["policial_pos"] - dado)
+            ant = estado["policial_pos"]
+            novo = max(1, ant - dado)
+            animar_movimento(estado, "policial", ant, novo, placeholder_img, bg, sprites)
+            estado["policial_pos"] = novo
             registrar_log(estado, f"BIPLANO! O avião atingiu Kelly, que recuou -{dado} casas!")
         else:
-            estado["ladrao_pos"] += 2
+            ant = estado["ladrao_pos"]
+            novo = min(60, ant + 2)
+            animar_movimento(estado, "ladrao", ant, novo, placeholder_img, bg, sprites)
+            estado["ladrao_pos"] = novo
             registrar_log(estado, "O Biplano deu cobertura aérea para Harry (+2 casas)!")
     elif item == "carrinho":
         if jogador == "policial":
-            estado["ladrao_pos"] += dado
+            ant = estado["ladrao_pos"]
+            novo = min(60, ant + dado)
+            animar_movimento(estado, "ladrao", ant, novo, placeholder_img, bg, sprites)
+            estado["ladrao_pos"] = novo
             registrar_log(estado, f"CARRINHO DE COMPRAS! Kelly tropeçou e Harry ganhou +{dado} casas de vantagem!")
         else:
-            estado["ladrao_pos"] += 4
+            ant = estado["ladrao_pos"]
+            novo = min(60, ant + 4)
+            animar_movimento(estado, "ladrao", ant, novo, placeholder_img, bg, sprites)
+            estado["ladrao_pos"] = novo
             registrar_log(estado, "Harry subiu no Carrinho de Compras e deslizou +4 casas!")
     elif item == "bola":
         estado["pular_turno"][jogador] = True
@@ -148,24 +214,38 @@ def aplicar_efeito_casa(estado, jogador, dado):
         sorte = random.choice((True, False))
         if jogador == "policial":
             if sorte:
-                estado["policial_pos"] += 4
+                ant = estado["policial_pos"]
+                novo = min(60, ant + 4)
+                animar_movimento(estado, "policial", ant, novo, placeholder_img, bg, sprites)
+                estado["policial_pos"] = novo
                 registrar_log(estado, "BLOCO SURPRESA (SORTE)! Helicóptero iluminou o telhado: Kelly +4 casas!")
             else:
-                estado["policial_pos"] = max(1, estado["policial_pos"] - 3)
+                ant = estado["policial_pos"]
+                novo = max(1, ant - 3)
+                animar_movimento(estado, "policial", ant, novo, placeholder_img, bg, sprites)
+                estado["policial_pos"] = novo
                 registrar_log(estado, "BLOCO SURPRESA (AZAR)! Fumaça da chaminé: Kelly recuou -3 casas!")
         else:
             if sorte:
-                estado["ladrao_pos"] += 3
+                ant = estado["ladrao_pos"]
+                novo = min(60, ant + 3)
+                animar_movimento(estado, "ladrao", ant, novo, placeholder_img, bg, sprites)
+                estado["ladrao_pos"] = novo
                 registrar_log(estado, "BLOCO SURPRESA (SORTE)! Corda de fuga: Harry avançou +3 casas!")
             else:
                 estado["pular_turno"]["ladrao"] = True
                 registrar_log(estado, "BLOCO SURPRESA (AZAR)! O saco rasgou e Harry perderá 1 turno!")
 
-def executar_jogada(estado, jogador):
+def executar_jogada(estado, jogador, placeholder_img, placeholder_dado, bg, sprites):
     nome_jogador = "Kelly" if jogador == "policial" else "Harry"
     proximo = "ladrao" if jogador == "policial" else "policial"
     if estado[f"{jogador}_elevador"]:
+        for _ in range(6):
+            placeholder_dado.markdown(f"### 🛗 Sorteando andar: **{random.randint(0, 4)}**")
+            time.sleep(0.12)
         dado_elev = random.randint(0, 4)
+        placeholder_dado.markdown(f"### 🛗 Elevador parou no: **{dado_elev}**")
+        time.sleep(0.4)
         estado[f"{jogador}_elevador"] = False
         destinos = {1: 8, 2: 23, 3: 38, 4: 46}
         if dado_elev == 0:
@@ -176,11 +256,21 @@ def executar_jogada(estado, jogador):
             nome_andar = f"{dado_elev}º Andar" if dado_elev <= 3 else "Terraço"
             registrar_log(estado, f"{nome_jogador} tirou {dado_elev} no Elevador e foi direto para o {nome_andar} (Casa {nova_casa})!")
     else:
+        faces = ("⚀", "⚁", "⚂", "⚃", "⚄", "⚅")
+        for _ in range(7):
+            r_temp = random.randint(1, 6)
+            placeholder_dado.markdown(f"## 🎲 Rolando dado: {faces[r_temp - 1]} ({r_temp})")
+            time.sleep(0.12)
         dado = random.randint(1, 6)
-        estado[f"{jogador}_pos"] += dado
-        registrar_log(estado, f"{nome_jogador} tirou {dado} e foi para a Casa {min(60, estado[f'{jogador}_pos'])}.")
+        placeholder_dado.markdown(f"## 🎲 Resultado: {faces[dado - 1]} **{dado}**")
+        time.sleep(0.3)
+        pos_inicial = estado[f"{jogador}_pos"]
+        pos_destino = min(60, pos_inicial + dado)
+        animar_movimento(estado, jogador, pos_inicial, pos_destino, placeholder_img, bg, sprites)
+        estado[f"{jogador}_pos"] = pos_destino
+        registrar_log(estado, f"{nome_jogador} tirou {dado} e foi para a Casa {pos_destino}.")
         if not checar_vitoria(estado):
-            aplicar_efeito_casa(estado, jogador, dado)
+            aplicar_efeito_casa(estado, jogador, dado, placeholder_img, bg, sprites)
     if checar_vitoria(estado):
         return
     if estado["pular_turno"][proximo]:
@@ -189,27 +279,6 @@ def executar_jogada(estado, jogador):
         registrar_log(estado, f"{nome_prox} perdeu a vez por causa do obstáculo! Jogue novamente.")
     else:
         estado["turno"] = proximo
-
-def renderizar_tabuleiro(estado, bg, sprites):
-    img = bg.copy()
-    w, h = img.size
-    draw = ImageDraw.Draw(img)
-    for c in range(1, 61):
-        cx, cy = obter_coordenadas(c, w, h)
-        cor = (255, 215, 0, 220) if c in (8, 23, 38) else (255, 255, 255, 130)
-        raio = 7 if c in (8, 23, 38) else 4
-        draw.ellipse((cx - raio, cy + 22 - raio, cx + raio, cy + 22 + raio), fill=cor, outline=(0, 0, 0, 180))
-    for casa, tipo in estado["itens"].items():
-        ix, iy = obter_coordenadas(casa, w, h)
-        sp = sprites[tipo]
-        img.paste(sp, (ix - sp.width // 2, iy - sp.height // 2), sp)
-    lx, ly = obter_coordenadas(estado["ladrao_pos"], w, h)
-    sp_l = sprites["ladrao"]
-    img.paste(sp_l, (lx - sp_l.width // 2, ly - sp_l.height // 2 - 8), sp_l)
-    px, py = obter_coordenadas(estado["policial_pos"], w, h)
-    sp_p = sprites["policial"]
-    img.paste(sp_p, (px - sp_p.width // 2 - 10, py - sp_p.height // 2 - 8), sp_p)
-    return img
 
 bg_img, sprites_dict = carregar_assets()
 
@@ -230,49 +299,3 @@ st.sidebar.subheader("Placar da Sala")
 col_p1, col_p2 = st.sidebar.columns(2)
 col_p1.metric("Kelly", estado["placar"]["policial"])
 col_p2.metric("Harry", estado["placar"]["ladrao"])
-
-if st.sidebar.button("Nova Partida (Mesma Sala)", use_container_width=True):
-    criar_ou_resetar_sala(codigo_sala, manter_placar=True)
-    st.rerun()
-
-st.sidebar.divider()
-st.sidebar.subheader("Regras e Poderes")
-st.sidebar.caption("Objetivo: Kelly prende Harry se cair na mesma casa ou ultrapassar. Harry vence na Casa 60.")
-st.sidebar.caption("Elevador (8, 23, 38): Rola dado de 0 a 4 no turno seguinte (0=trava, 1-3=andares, 4=Terraço).")
-st.sidebar.caption("Rádio: Kelly +dado | Mala: Harry -dado | Dinheiro: Harry perde 1 turno.")
-st.sidebar.caption("Biplano: Kelly -dado | Carrinho: Harry +dado | Bola: Perde 1 turno | (?): Sorte/Azar.")
-
-st.markdown(f"### Emporium de Southwick — Sala: `{codigo_sala}`")
-tabuleiro_atual = renderizar_tabuleiro(estado, bg_img, sprites_dict)
-st.image(tabuleiro_atual, use_container_width=True)
-
-col_ctrl, col_log = st.columns(2)
-
-with col_ctrl:
-    st.subheader("Controles da Rodada")
-    st.write(f"Posição Atual: Kelly Casa {estado['policial_pos']} | Harry Casa {estado['ladrao_pos']}")
-    if estado["vencedor"]:
-        if estado["vencedor"] == "policial":
-            st.success("FIM DE JOGO! Keystone Kelly prendeu o ladrão!")
-        else:
-            st.error("FIM DE JOGO! Harry Hooligan escapou pelo terraço!")
-    else:
-        turno_atual = estado["turno"]
-        if papel == "ambos" or turno_atual == papel:
-            nome_vez = "Keystone Kelly (Policial)" if turno_atual == "policial" else "Harry Hooligan (Ladrão)"
-            st.info(f"VEZ DE JOGAR: {nome_vez}")
-            no_elev = estado[f"{turno_atual}_elevador"]
-            texto_botao = f"Rolar Dado do Elevador (0 a 4) - {nome_vez}" if no_elev else f"Rolar Dado (1 a 6) - {nome_vez}"
-            if st.button(texto_botao, type="primary", use_container_width=True):
-                executar_jogada(estado, turno_atual)
-                st.rerun()
-        else:
-            oponente = "Harry Hooligan (Ladrão)" if papel == "policial" else "Keystone Kelly (Policial)"
-            st.warning(f"Aguardando jogada de {oponente}...")
-            time.sleep(2)
-            st.rerun()
-
-with col_log:
-    st.subheader("Histórico da Perseguição")
-    for msg in estado["log"]:
-        st.write(msg)
