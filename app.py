@@ -93,7 +93,6 @@ def checar_vitoria(estado):
         registrar_log(estado, "FUGA! Harry Hooligan escapou pelo terraço!")
         return True
     return False
-
 def aplicar_efeito_casa(estado, jogador, dado):
     pos = estado[f"{jogador}_pos"]
     nome_jogador = "Kelly" if jogador == "policial" else "Harry"
@@ -218,8 +217,8 @@ st.sidebar.title("Sala Online")
 codigo_sala = st.sidebar.text_input("Código da Sala:", value="SALA1").strip().upper()
 papel = st.sidebar.radio(
     "Escolha seu Personagem:",
-    ("policial", "ladrao"),
-    format_func=lambda x: "Keystone Kelly (Policial)" if x == "policial" else "Harry Hooligan (Ladrão)"
+    ("policial", "ladrao", "ambos"),
+    format_func=lambda x: "Keystone Kelly (Policial)" if x == "policial" else ("Harry Hooligan (Ladrão)" if x == "ladrao" else "Modo Teste (Controlar Ambos)")
 )
 
 if codigo_sala not in salas:
@@ -238,3 +237,42 @@ if st.sidebar.button("Nova Partida (Mesma Sala)", use_container_width=True):
 
 st.sidebar.divider()
 st.sidebar.subheader("Regras e Poderes")
+st.sidebar.caption("Objetivo: Kelly prende Harry se cair na mesma casa ou ultrapassar. Harry vence na Casa 60.")
+st.sidebar.caption("Elevador (8, 23, 38): Rola dado de 0 a 4 no turno seguinte (0=trava, 1-3=andares, 4=Terraço).")
+st.sidebar.caption("Rádio: Kelly +dado | Mala: Harry -dado | Dinheiro: Harry perde 1 turno.")
+st.sidebar.caption("Biplano: Kelly -dado | Carrinho: Harry +dado | Bola: Perde 1 turno | (?): Sorte/Azar.")
+
+st.markdown(f"### Emporium de Southwick — Sala: `{codigo_sala}`")
+tabuleiro_atual = renderizar_tabuleiro(estado, bg_img, sprites_dict)
+st.image(tabuleiro_atual, use_container_width=True)
+
+col_ctrl, col_log = st.columns(2)
+
+with col_ctrl:
+    st.subheader("Controles da Rodada")
+    st.write(f"Posição Atual: Kelly Casa {estado['policial_pos']} | Harry Casa {estado['ladrao_pos']}")
+    if estado["vencedor"]:
+        if estado["vencedor"] == "policial":
+            st.success("FIM DE JOGO! Keystone Kelly prendeu o ladrão!")
+        else:
+            st.error("FIM DE JOGO! Harry Hooligan escapou pelo terraço!")
+    else:
+        turno_atual = estado["turno"]
+        if papel == "ambos" or turno_atual == papel:
+            nome_vez = "Keystone Kelly (Policial)" if turno_atual == "policial" else "Harry Hooligan (Ladrão)"
+            st.info(f"VEZ DE JOGAR: {nome_vez}")
+            no_elev = estado[f"{turno_atual}_elevador"]
+            texto_botao = f"Rolar Dado do Elevador (0 a 4) - {nome_vez}" if no_elev else f"Rolar Dado (1 a 6) - {nome_vez}"
+            if st.button(texto_botao, type="primary", use_container_width=True):
+                executar_jogada(estado, turno_atual)
+                st.rerun()
+        else:
+            oponente = "Harry Hooligan (Ladrão)" if papel == "policial" else "Keystone Kelly (Policial)"
+            st.warning(f"Aguardando jogada de {oponente}...")
+            time.sleep(2)
+            st.rerun()
+
+with col_log:
+    st.subheader("Histórico da Perseguição")
+    for msg in estado["log"]:
+        st.write(msg)
