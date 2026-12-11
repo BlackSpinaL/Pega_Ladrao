@@ -41,20 +41,16 @@ def obter_coordenadas(casa, w, h):
     pos_no_andar = (casa - 1) % 15
     y_andares = (0.79, 0.57, 0.35, 0.15)
     y = int(h * y_andares[andar])
-    # Andares pares (0 e 2 = 1º e 3º andar) vão da DIREITA para a ESQUERDA
     if andar in (0, 2):
         x_pct = 0.89 - (pos_no_andar / 14.0) * 0.80
     else:
         x_pct = 0.09 + (pos_no_andar / 14.0) * 0.80
     x = int(w * x_pct)
     return x, y
-
 @st.cache_resource
 def obter_servidor_salas():
     return {}
-
 salas = obter_servidor_salas()
-
 def criar_ou_resetar_sala(codigo_sala, manter_placar=False):
     placar_atual = salas[codigo_sala]["placar"] if (manter_placar and codigo_sala in salas) else {"policial": 0, "ladrao": 0}
     salas[codigo_sala] = {
@@ -78,12 +74,10 @@ def criar_ou_resetar_sala(codigo_sala, manter_placar=False):
         "placar": placar_atual,
         "log": ["A perseguição começou no Emporium de Southwick! Kelly (Casa 1) vs Harry (Casa 9)."]
     }
-
 def registrar_log(estado, texto):
     estado["log"].insert(0, texto)
     if len(estado["log"]) > 8:
         estado["log"].pop()
-
 def checar_vitoria(estado):
     if estado["policial_pos"] >= estado["ladrao_pos"]:
         estado["vencedor"] = "policial"
@@ -111,23 +105,19 @@ def renderizar_tabuleiro(estado, bg, sprites, pos_p_override=None, pos_l_overrid
         texto = str(c)
         offset_x = -6 if c >= 10 else -3
         draw.text((cx + offset_x, cy + 22), texto, fill=cor_texto)
-
     for casa, tipo in estado["itens"].items():
         ix, iy = obter_coordenadas(casa, w, h)
         sp = sprites[tipo]
         img.paste(sp, (ix - sp.width // 2, iy - sp.height // 2 - 4), sp)
-
     pos_l = pos_l_override if pos_l_override is not None else estado["ladrao_pos"]
     lx, ly = obter_coordenadas(pos_l, w, h)
     sp_l = sprites["ladrao"]
     img.paste(sp_l, (lx - sp_l.width // 2, ly - sp_l.height // 2 - 12), sp_l)
-
     pos_p = pos_p_override if pos_p_override is not None else estado["policial_pos"]
     px, py = obter_coordenadas(pos_p, w, h)
     sp_p = sprites["policial"]
     img.paste(sp_p, (px - sp_p.width // 2 - 8, py - sp_p.height // 2 - 12), sp_p)
     return img
-
 def animar_movimento(estado, jogador, inicio, fim, placeholder_img, bg, sprites):
     passo = 1 if fim >= inicio else -1
     for casa_temp in range(inicio + passo, fim + passo, passo):
@@ -137,7 +127,6 @@ def animar_movimento(estado, jogador, inicio, fim, placeholder_img, bg, sprites)
             frame = renderizar_tabuleiro(estado, bg, sprites, pos_l_override=casa_temp)
         placeholder_img.image(frame, use_container_width=True)
         time.sleep(0.28)
-
 def aplicar_efeito_casa(estado, jogador, dado, placeholder_img, bg, sprites):
     pos = estado[f"{jogador}_pos"]
     nome_jogador = "Kelly" if jogador == "policial" else "Harry"
@@ -235,7 +224,6 @@ def aplicar_efeito_casa(estado, jogador, dado, placeholder_img, bg, sprites):
             else:
                 estado["pular_turno"]["ladrao"] = True
                 registrar_log(estado, "BLOCO SURPRESA (AZAR)! O saco rasgou e Harry perderá 1 turno!")
-
 def executar_jogada(estado, jogador, placeholder_img, placeholder_dado, bg, sprites):
     nome_jogador = "Kelly" if jogador == "policial" else "Harry"
     proximo = "ladrao" if jogador == "policial" else "policial"
@@ -299,3 +287,50 @@ st.sidebar.subheader("Placar da Sala")
 col_p1, col_p2 = st.sidebar.columns(2)
 col_p1.metric("Kelly", estado["placar"]["policial"])
 col_p2.metric("Harry", estado["placar"]["ladrao"])
+
+if st.sidebar.button("Nova Partida (Mesma Sala)", use_container_width=True):
+    criar_ou_resetar_sala(codigo_sala, manter_placar=True)
+    st.rerun()
+
+st.sidebar.divider()
+st.sidebar.subheader("Regras e Poderes")
+st.sidebar.caption("Objetivo: Kelly prende Harry se cair na mesma casa ou ultrapassar. Harry vence na Casa 60.")
+st.sidebar.caption("Elevador (8, 23, 38): Rola dado de 0 a 4 no turno seguinte (0=trava, 1-3=andares, 4=Terraço).")
+st.sidebar.caption("Rádio: Kelly +dado | Mala: Harry -dado | Dinheiro: Harry perde 1 turno.")
+st.sidebar.caption("Biplano: Kelly -dado | Carrinho: Harry +dado | Bola: Perde 1 turno | (?): Sorte/Azar.")
+
+st.markdown(f"### Emporium de Southwick — Sala: `{codigo_sala}`")
+placeholder_tabuleiro = st.empty()
+tabuleiro_atual = renderizar_tabuleiro(estado, bg_img, sprites_dict)
+placeholder_tabuleiro.image(tabuleiro_atual, use_container_width=True)
+
+col_ctrl, col_log = st.columns(2)
+
+with col_ctrl:
+    st.subheader("Controles da Rodada")
+    placeholder_dado = st.empty()
+    st.write(f"Posição Atual: Kelly Casa {estado['policial_pos']} | Harry Casa {estado['ladrao_pos']}")
+    if estado["vencedor"]:
+        if estado["vencedor"] == "policial":
+            st.success("FIM DE JOGO! Keystone Kelly prendeu o ladrão!")
+        else:
+            st.error("FIM DE JOGO! Harry Hooligan escapou pelo terraço!")
+    else:
+        turno_atual = estado["turno"]
+        if papel == "ambos" or turno_atual == papel:
+            nome_vez = "Keystone Kelly (Policial)" if turno_atual == "policial" else "Harry Hooligan (Ladrão)"
+            st.info(f"VEZ DE JOGAR: {nome_vez}")
+            no_elev = estado[f"{turno_atual}_elevador"]
+            texto_botao = f"Rolar Dado do Elevador (0 a 4) - {nome_vez}" if no_elev else f"Rolar Dado (1 a 6) - {nome_vez}"
+            if st.button(texto_botao, type="primary", use_container_width=True):
+                executar_jogada(estado, turno_atual, placeholder_tabuleiro, placeholder_dado, bg_img, sprites_dict)
+                st.rerun()
+        else:
+            oponente = "Harry Hooligan (Ladrão)" if papel == "policial" else "Keystone Kelly (Policial)"
+            st.warning(f"Aguardando jogada de {oponente}...")
+            time.sleep(2)
+            st.rerun()
+with col_log:
+    st.subheader("Histórico da Perseguição")
+    for msg in estado["log"]:
+        st.write(msg)
