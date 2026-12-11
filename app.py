@@ -44,7 +44,6 @@ def resetar_sala(sala, manter_placar=False):
         "turno": "policial",
         "passos_restantes": 0,
         "dado_rodada": 0,
-        "tipo_dado": "normal",
         "roll_id": 0,
         "decisao_elevador": False,
         "elev": {"policial": False, "ladrao": False},
@@ -296,6 +295,7 @@ if (data.pode_andar) {{
 """
 
 components.html(html_tabuleiro, height=520)
+
 col1, col2 = st.columns((1, 1.3))
 with col1:
     st.subheader("🎮 Controles da Partida")
@@ -303,73 +303,71 @@ with col1:
     st.write(f"**Posição:** 👮 Policial: Casa `{estado['p_pos']}` | 🦹 Ladrão: Casa `{estado['l_pos']}`")
 
     nome_vez = "👮 Policial" if vez == "policial" else "🦹 Ladrão"
-    pode_clicar_dado = pode_jogar and (not estado["decisao_elevador"]) and (estado["passos_restantes"] == 0)
     no_elev = estado["elev"][vez]
-    tipo_dado_vis = "elevador" if (pode_clicar_dado and no_elev) else estado["tipo_dado"]
+    pode_clicar_dado = pode_jogar and (not estado["decisao_elevador"]) and (estado["passos_restantes"] == 0) and (not no_elev)
 
-    # Dado Visual 3D Clicável (clicar no dado aciona o botão de rolar)
-    dado_html = f"""
-    <div id="dice-card" style="display:flex; flex-direction:column; align-items:center; justify-content:center; background:#181825; padding:16px; border-radius:16px; border:3px solid {'#00ff88' if pode_clicar_dado else '#444'}; cursor:{'pointer' if pode_clicar_dado else 'default'}; box-shadow:{'0 0 18px rgba(0,255,136,0.35)' if pode_clicar_dado else 'none'};">
-      <div id="dice-box" style="width:92px; height:92px; background:linear-gradient(145deg, #ffffff, #e6e6e6); border-radius:18px; display:flex; align-items:center; justify-content:center; font-size:52px; font-weight:900; color:#111; box-shadow:0 8px 20px rgba(0,0,0,0.6); user-select:none;">
-        {estado['dado_rodada'] if estado['roll_id'] > 0 else '🎲'}
-      </div>
-      <div style="color:{'#00ff88' if pode_clicar_dado else '#ffd700'}; font-size:14px; font-weight:bold; margin-top:10px; text-align:center;">
-        {'👆 CLIQUE NO DADO PARA ROLAR (' + ('0-4' if no_elev else '1-6') + ')!' if pode_clicar_dado else ('DADO DO ELEVADOR (0-4)' if tipo_dado_vis == 'elevador' else 'NÚMERO SORTEADO')}
-      </div>
-    </div>
-    <style>
-      @keyframes spinDice {{
-        0% {{ transform: rotate(0deg) scale(1); }}
-        35% {{ transform: rotate(180deg) scale(1.22); background:#ffe066; }}
-        70% {{ transform: rotate(320deg) scale(1.1); background:#fff3b0; }}
-        100% {{ transform: rotate(360deg) scale(1); }}
-      }}
-      @keyframes pulseBorder {{
-        0% {{ transform: scale(1); }}
-        50% {{ transform: scale(1.03); }}
-        100% {{ transform: scale(1); }}
-      }}
-      .rolling {{ animation: spinDice 0.6s ease-out; }}
-      .ready {{ animation: pulseBorder 1.4s infinite ease-in-out; }}
-    </style>
-    <script>
-      const rollId = {estado['roll_id']};
-      const finalVal = {estado['dado_rodada']};
-      const maxFace = {'4' if estado['tipo_dado'] == 'elevador' else '6'};
-      const minFace = {'0' if estado['tipo_dado'] == 'elevador' else '1'};
-      const canClick = {'true' if pode_clicar_dado else 'false'};
-      const box = document.getElementById("dice-box");
-      const card = document.getElementById("dice-card");
-
-      if (canClick) {{
-        card.classList.add("ready");
-        card.onclick = () => {{
-          const btns = window.parent.document.querySelectorAll("button");
-          for (const b of btns) {{
-            if (b.textContent && b.textContent.indexOf("Rolar ") !== -1) {{
-              b.click();
-              break;
-            }}
+    # Dado Visual 3D Clicável (aparece quando não está escolhendo andar do elevador)
+    if not no_elev:
+        dado_html = f"""
+        <div id="dice-card" style="display:flex; flex-direction:column; align-items:center; justify-content:center; background:#181825; padding:16px; border-radius:16px; border:3px solid {'#00ff88' if pode_clicar_dado else '#444'}; cursor:{'pointer' if pode_clicar_dado else 'default'}; box-shadow:{'0 0 18px rgba(0,255,136,0.35)' if pode_clicar_dado else 'none'};">
+          <div id="dice-box" style="width:92px; height:92px; background:linear-gradient(145deg, #ffffff, #e6e6e6); border-radius:18px; display:flex; align-items:center; justify-content:center; font-size:52px; font-weight:900; color:#111; box-shadow:0 8px 20px rgba(0,0,0,0.6); user-select:none;">
+            {estado['dado_rodada'] if estado['roll_id'] > 0 else '🎲'}
+          </div>
+          <div style="color:{'#00ff88' if pode_clicar_dado else '#ffd700'}; font-size:14px; font-weight:bold; margin-top:10px; text-align:center;">
+            {'👆 CLIQUE NO DADO PARA ROLAR (1-6)!' if pode_clicar_dado else 'ÚLTIMO NÚMERO SORTEADO'}
+          </div>
+        </div>
+        <style>
+          @keyframes spinDice {{
+            0% {{ transform: rotate(0deg) scale(1); }}
+            35% {{ transform: rotate(180deg) scale(1.22); background:#ffe066; }}
+            70% {{ transform: rotate(320deg) scale(1.1); background:#fff3b0; }}
+            100% {{ transform: rotate(360deg) scale(1); }}
           }}
-        }};
-      }}
-
-      if (rollId > 0 && sessionStorage.getItem("lastRoll") != String(rollId)) {{
-        sessionStorage.setItem("lastRoll", String(rollId));
-        box.classList.add("rolling");
-        let ticks = 0;
-        const iv = setInterval(() => {{
-          box.innerText = Math.floor(Math.random() * (maxFace - minFace + 1)) + minFace;
-          ticks++;
-          if (ticks > 10) {{
-            clearInterval(iv);
-            box.innerText = finalVal;
+          @keyframes pulseBorder {{
+            0% {{ transform: scale(1); }}
+            50% {{ transform: scale(1.03); }}
+            100% {{ transform: scale(1); }}
           }}
-        }}, 55);
-      }}
-    </script>
-    """
-    components.html(dado_html, height=165)
+          .rolling {{ animation: spinDice 0.6s ease-out; }}
+          .ready {{ animation: pulseBorder 1.4s infinite ease-in-out; }}
+        </style>
+        <script>
+          const rollId = {estado['roll_id']};
+          const finalVal = {estado['dado_rodada']};
+          const canClick = {'true' if pode_clicar_dado else 'false'};
+          const box = document.getElementById("dice-box");
+          const card = document.getElementById("dice-card");
+
+          if (canClick) {{
+            card.classList.add("ready");
+            card.onclick = () => {{
+              const btns = window.parent.document.querySelectorAll("button");
+              for (const b of btns) {{
+                if (b.textContent && b.textContent.indexOf("Rolar Dado") !== -1) {{
+                  b.click();
+                  break;
+                }}
+              }}
+            }};
+          }}
+
+          if (rollId > 0 && sessionStorage.getItem("lastRoll") != String(rollId)) {{
+            sessionStorage.setItem("lastRoll", String(rollId));
+            box.classList.add("rolling");
+            let ticks = 0;
+            const iv = setInterval(() => {{
+              box.innerText = Math.floor(Math.random() * 6) + 1;
+              ticks++;
+              if (ticks > 10) {{
+                clearInterval(iv);
+                box.innerText = finalVal;
+              }}
+            }}, 55);
+          }}
+        </script>
+        """
+        components.html(dado_html, height=165)
 
     if estado["vencedor"]:
         st.success("🎉 Policial prendeu o ladrão!" if estado["vencedor"] == "policial" else "🚨 Ladrão escapou pelo terraço!")
@@ -377,10 +375,10 @@ with col1:
         if estado["decisao_elevador"]:
             st.warning(f"🛗 **{nome_vez}** está na porta do Elevador! O que deseja fazer?")
             ce1, ce2 = st.columns(2)
-            if ce1.button("🛗 Entrar no Elevador (Rolar 0-4)", type="primary", use_container_width=True):
+            if ce1.button("🛗 Entrar no Elevador", type="primary", use_container_width=True):
                 estado["decisao_elevador"] = False
                 estado["elev"][vez] = True
-                estado["ultimo_evento"] = f"🛗 {nome_vez} entrou no Elevador! Rolará 0-4 no próximo turno."
+                estado["ultimo_evento"] = f"🛗 {nome_vez} entrou no Elevador! Poderá escolher o andar na próxima rodada."
                 passar_turno(estado, vez)
                 st.rerun()
             if ce2.button("🏃 Continuar a Pé (Ignorar)", use_container_width=True):
@@ -389,32 +387,34 @@ with col1:
                 passar_turno(estado, vez)
                 st.rerun()
         elif estado["passos_restantes"] == 0:
-            txt = f"🛗 Rolar Elevador (0-4) — {nome_vez}" if estado["elev"][vez] else f"🎲 Rolar Dado (1-6) — {nome_vez}"
-            if st.button(txt, type="primary", use_container_width=True):
-                estado["roll_id"] += 1
-                if estado["elev"][vez]:
-                    d = random.randint(0, 4)
-                    estado["dado_rodada"] = d
-                    estado["tipo_dado"] = "elevador"
-                    estado["elev"][vez] = False
-                    destinos = {1: 8, 2: 23, 3: 38, 4: 46}
-                    pos_atual = estado["p_pos" if vez == "policial" else "l_pos"]
-                    if d == 0:
-                        estado["ultimo_evento"] = f"🛗 {nome_vez} tirou 0 no Elevador! Emperrou e ficou na Casa {pos_atual}."
-                    elif destinos[d] == pos_atual:
-                        estado["ultimo_evento"] = f"🛗 {nome_vez} tirou {d} e o elevador permaneceu no mesmo andar (Casa {pos_atual})."
-                    else:
-                        estado["p_pos" if vez == "policial" else "l_pos"] = destinos[d]
-                        nome_andar = f"{d}º Andar" if d <= 3 else "Terraço"
-                        estado["ultimo_evento"] = f"🛗 {nome_vez} tirou {d} no Elevador e foi para o {nome_andar} (Casa {destinos[d]})!"
-                    passar_turno(estado, vez)
+            if no_elev:
+                pos_atual = estado["p_pos" if vez == "policial" else "l_pos"]
+                st.info(f"🛗 **{nome_vez}** está dentro do Elevador (Casa {pos_atual})! Escolha para qual andar deseja subir:")
+                opcoes = ()
+                if pos_atual == 8:
+                    opcoes = (("2º Andar (Casa 16)", 16), ("3º Andar (Casa 31)", 31), ("Terraço (Casa 46)", 46))
+                elif pos_atual == 23:
+                    opcoes = (("3º Andar (Casa 31)", 31), ("Terraço (Casa 46)", 46))
                 else:
+                    opcoes = (("Terraço (Casa 46)", 46),)
+
+                cols_elev = st.columns(len(opcoes))
+                for idx_op, (label_op, casa_dest) in enumerate(opcoes):
+                    if cols_elev[idx_op].button(f"⬆️ {label_op}", type="primary", use_container_width=True):
+                        estado["elev"][vez] = False
+                        estado["p_pos" if vez == "policial" else "l_pos"] = casa_dest
+                        estado["ultimo_evento"] = f"🛗 {nome_vez} usou o Elevador e subiu para {label_op}!"
+                        passar_turno(estado, vez)
+                        st.rerun()
+            else:
+                txt = f"🎲 Rolar Dado (1-6) — {nome_vez}"
+                if st.button(txt, type="primary", use_container_width=True):
+                    estado["roll_id"] += 1
                     d = random.randint(1, 6)
                     estado["dado_rodada"] = d
-                    estado["tipo_dado"] = "normal"
                     estado["passos_restantes"] = d
                     estado["ultimo_evento"] = f"🎲 {nome_vez} tirou {d}! Use as setas direcionais para andar."
-                st.rerun()
+                    st.rerun()
         else:
             st.info(f"⌨️ Clique na imagem acima e use as **setas do teclado** (⬅️ ➡️ ⬆️) para dar **{estado['passos_restantes']}** passos!")
             if st.button("🦘 Dar 1 Pulo (Celular/Mouse)", use_container_width=True):
@@ -440,7 +440,7 @@ with col2:
     st.subheader("📖 Regras & Poderes dos Objetos")
     st.write("• **Objetivo:** 👮 Policial prende Ladrão se cair na mesma casa ou ultrapassar. 🦹 Ladrão vence ao chegar na Casa 60.")
     st.write("• **Movimentação:** 1º e 3º andar vão da Direita → Esquerda; 2º andar e Terraço vão da Esquerda → Direita.")
-    st.write("• **🛗 Elevador (Casas 8, 23, 38):** Você escolhe se entra. No turno seguinte, rola dado de 0 a 4 (0=trava, 1-3=andares, 4=Terraço).")
+    st.write("• **🛗 Elevador (Casas 8, 23, 38):** Se escolher entrar, na rodada seguinte você escolhe subir direto para o início dos andares acima (Casas 16, 31 ou 46).")
     st.write("• **📻 Rádio Antigo (Casa 5):** Policial aciona reforços e avança +dado extra.")
     st.write("• **🏐 Bola de Praia (Casa 12):** Quem cair escorrega e perde 1 rodada.")
     st.write("• **🛒 Carrinho (Casa 19):** Se Policial cair, Ladrão ganha +dado; se Ladrão cair, desliza +4 casas.")
