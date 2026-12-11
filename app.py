@@ -237,4 +237,4 @@ if st.sidebar.button("Nova Partida (Mesma Sala)", use_container_width=True):
     st.rerun()
 
 st.sidebar.divider()
-with st.sidebar.expander("Regras e Poderes dos Itens"):
+st.sidebar.subheader("Regras e Poderes")
