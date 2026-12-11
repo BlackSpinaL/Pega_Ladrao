@@ -44,6 +44,7 @@ def resetar_sala(sala, manter_placar=False):
         "turno": "policial",
         "passos_restantes": 0,
         "dado_rodada": 0,
+        "decisao_elevador": False,
         "elev": {"policial": False, "ladrao": False},
         "pular": {"policial": False, "ladrao": False},
         "itens": {5: "radio", 12: "bola", 19: "carrinho", 27: "mala", 34: "biplano", 42: "dinheiro", 51: "surpresa", 56: "surpresa"},
@@ -52,16 +53,33 @@ def resetar_sala(sala, manter_placar=False):
         "log": ["Perseguição iniciada! Kelly (Casa 1 - Direita) vs Harry (Casa 9)."]
     }
 
+def passar_turno(estado, jogador):
+    outro = "ladrao" if jogador == "policial" else "policial"
+    if estado["p_pos"] >= estado["l_pos"]:
+        estado["vencedor"] = "policial"
+        estado["placar"]["policial"] += 1
+        estado["log"].insert(0, "🚔 CAPTURADO! Kelly prendeu Harry!")
+    elif estado["l_pos"] >= 60:
+        estado["l_pos"] = 60
+        estado["vencedor"] = "ladrao"
+        estado["placar"]["ladrao"] += 1
+        estado["log"].insert(0, "🏃 FUGA! Harry escapou pelo terraço!")
+    elif estado["pular"][outro]:
+        estado["pular"][outro] = False
+        estado["log"].insert(0, f"⏭️ {'Kelly' if outro == 'policial' else 'Harry'} perdeu a vez!")
+    else:
+        estado["turno"] = outro
+
 def finalizar_turno_casa(estado, jogador):
     nome = "Kelly" if jogador == "policial" else "Harry"
-    outro = "ladrao" if jogador == "policial" else "policial"
     pos = estado["p_pos" if jogador == "policial" else "l_pos"]
     d = estado["dado_rodada"]
 
     if estado["p_pos"] < estado["l_pos"] and estado["l_pos"] < 60:
         if pos in (8, 23, 38):
-            estado["elev"][jogador] = True
-            estado["log"].insert(0, f"🛗 {nome} parou no Elevador (Casa {pos})!")
+            estado["decisao_elevador"] = True
+            estado["log"].insert(0, f"🛗 {nome} chegou na porta do Elevador (Casa {pos})! Escolha se quer entrar.")
+            return
         elif pos in estado["itens"]:
             item = estado["itens"][pos]
             if item == "radio" and jogador == "policial":
@@ -110,27 +128,14 @@ def finalizar_turno_casa(estado, jogador):
                         estado["pular"]["ladrao"] = True
                         estado["log"].insert(0, "❓ AZAR! Harry perdeu 1 turno!")
 
-    if estado["p_pos"] >= estado["l_pos"]:
-        estado["vencedor"] = "policial"
-        estado["placar"]["policial"] += 1
-        estado["log"].insert(0, "🚔 CAPTURADO! Kelly prendeu Harry!")
-    elif estado["l_pos"] >= 60:
-        estado["l_pos"] = 60
-        estado["vencedor"] = "ladrao"
-        estado["placar"]["ladrao"] += 1
-        estado["log"].insert(0, "🏃 FUGA! Harry escapou pelo terraço!")
-    elif estado["pular"][outro]:
-        estado["pular"][outro] = False
-        estado["log"].insert(0, f"⏭️ {'Kelly' if outro == 'policial' else 'Harry'} perdeu a vez!")
-    else:
-        estado["turno"] = outro
+    passar_turno(estado, jogador)
 bg_b64, sprites_b64 = carregar_assets_b64()
 
 st.sidebar.title("🕹️ Sala Online")
 sala = st.sidebar.text_input("Código da Sala:", value="SALA1").strip().upper()
 papel = st.sidebar.radio("Seu Personagem:", ("ambos", "policial", "ladrao"), format_func=lambda x: {"ambos": "Modo Teste (Controlar Ambos)", "policial": "👮 Keystone Kelly (Policial)", "ladrao": "🦹 Harry Hooligan (Ladrão)"}[x])
 
-if sala not in salas or "passos_restantes" not in salas[sala]:
+if sala not in salas or "decisao_elevador" not in salas[sala]:
     resetar_sala(sala)
 estado = salas[sala]
 
@@ -145,7 +150,7 @@ if st.sidebar.button("🔄 Nova Partida", use_container_width=True):
 
 st.sidebar.divider()
 st.sidebar.caption("1º e 3º Andar: Direita -> Esquerda | 2º Andar e Terraço: Esquerda -> Direita")
-st.sidebar.caption("Use as setas do teclado (⬅️ ➡️ ⬆️) após rolar o dado para pular de casa em casa!")
+st.sidebar.caption("Use as setas (⬅️ ➡️ ⬆️) após rolar o dado para pular casa por casa!")
 
 vez = estado["turno"]
 pode_jogar = (papel == "ambos" or vez == papel) and (estado["vencedor"] is None)
@@ -172,12 +177,20 @@ const hud = document.getElementById("hud-msg");
 
 function getCoord(casa) {{
   casa = Math.max(1, Math.min(60, casa));
+  if (casa === 14) return {{x: 16.5, y: 71.0, dir: -1}};
+  if (casa === 15) return {{x: 11.5, y: 63.5, dir: -1}};
+  if (casa === 29) return {{x: 82.0, y: 49.0, dir: 1}};
+  if (casa === 30) return {{x: 87.5, y: 41.5, dir: 1}};
+  if (casa === 44) return {{x: 16.5, y: 27.5, dir: -1}};
+  if (casa === 45) return {{x: 11.5, y: 20.5, dir: -1}};
+
   const andar = Math.floor((casa - 1) / 15);
   const pos = (casa - 1) % 15;
   const yList = new Array(79, 57, 35, 15);
   const y = yList[andar];
-  const x = (andar === 0 || andar === 2) ? (89 - (pos / 14) * 80) : (9 + (pos / 14) * 80);
-  return {{x, y, andar}};
+  const indoEsquerda = (andar === 0 || andar === 2);
+  const x = indoEsquerda ? (89 - (pos / 14) * 76) : (13 + (pos / 14) * 76);
+  return {{x, y, dir: indoEsquerda ? -1 : 1}};
 }}
 
 for (let c = 1; c <= 60; c++) {{
@@ -201,7 +214,7 @@ function criarChar(tipo, casa, offset) {{
   const pt = getCoord(casa);
   const img = document.createElement("img");
   img.src = "data:image/png;base64," + data.sprites[tipo];
-  img.style.cssText = `position:absolute; left:calc(${{pt.x}}% + ${{offset}}px); top:${{pt.y - 2}}%; transform:translate(-50%,-50%); width:5.8%; z-index:10; transition: left 0.2s ease, top 0.16s cubic-bezier(0.2, 1.8, 0.4, 1);`;
+  img.style.cssText = `position:absolute; left:calc(${{pt.x}}% + ${{offset}}px); top:${{pt.y - 2}}%; transform:translate(-50%,-50%) scaleX(${{pt.dir}}); width:5.8%; z-index:10; transition: left 0.2s ease, top 0.16s cubic-bezier(0.2, 1.8, 0.4, 1);`;
   layer.appendChild(img);
   return img;
 }}
@@ -215,7 +228,7 @@ const elAtivo = data.vez === "policial" ? elP : elL;
 const offsetAtivo = data.vez === "policial" ? -6 : 6;
 
 function proximaSeta(casa) {{
-  if (casa === 15 || casa === 30 || casa === 45) return "ArrowUp";
+  if (casa === 13 || casa === 14 || casa === 15 || casa === 28 || casa === 29 || casa === 30 || casa === 43 || casa === 44 || casa === 45) return "ArrowUp";
   const andar = Math.floor((casa - 1) / 15);
   return (andar === 0 || andar === 2) ? "ArrowLeft" : "ArrowRight";
 }}
@@ -236,6 +249,7 @@ function darUmPasso(tecla) {{
   casaAtual = Math.min(60, casaAtual + 1);
   const pt = getCoord(casaAtual);
   elAtivo.style.left = `calc(${{pt.x}}% + ${{offsetAtivo}}px)`;
+  elAtivo.style.transform = `translate(-50%,-50%) scaleX(${{pt.dir}})`;
   elAtivo.style.top = `${{pt.y - 7}}%`;
   setTimeout(() => {{ elAtivo.style.top = `${{pt.y - 2}}%`; }}, 140);
   atualizarHud();
@@ -273,7 +287,21 @@ with col1:
         st.success("🎉 Kelly prendeu o ladrão!" if estado["vencedor"] == "policial" else "🚨 Harry escapou pelo terraço!")
     elif pode_jogar:
         nome_vez = "👮 Kelly" if vez == "policial" else "🦹 Harry"
-        if estado["passos_restantes"] == 0:
+        if estado["decisao_elevador"]:
+            st.warning(f"🛗 **{nome_vez}** está na porta do Elevador! O que deseja fazer?")
+            ce1, ce2 = st.columns(2)
+            if ce1.button("🛗 Entrar no Elevador (Rolar 0-4)", type="primary", use_container_width=True):
+                estado["decisao_elevador"] = False
+                estado["elev"][vez] = True
+                estado["log"].insert(0, f"🛗 {nome_vez} entrou no Elevador! Rolará o dado 0-4 no próximo turno.")
+                passar_turno(estado, vez)
+                st.rerun()
+            if ce2.button("🏃 Continuar a Pé (Ignorar)", use_container_width=True):
+                estado["decisao_elevador"] = False
+                estado["log"].insert(0, f"🏃 {nome_vez} decidiu não usar o elevador.")
+                passar_turno(estado, vez)
+                st.rerun()
+        elif estado["passos_restantes"] == 0:
             txt = f"🛗 Rolar Elevador (0-4) — {nome_vez}" if estado["elev"][vez] else f"🎲 Rolar Dado (1-6) — {nome_vez}"
             if st.button(txt, type="primary", use_container_width=True):
                 if estado["elev"][vez]:
@@ -285,7 +313,7 @@ with col1:
                     else:
                         estado["p_pos" if vez == "policial" else "l_pos"] = destinos[d]
                         estado["log"].insert(0, f"🛗 {nome_vez} tirou {d} e foi para a Casa {destinos[d]}!")
-                    finalizar_turno_casa(estado, vez)
+                    passar_turno(estado, vez)
                 else:
                     d = random.randint(1, 6)
                     estado["dado_rodada"] = d
@@ -305,16 +333,3 @@ with col1:
                 st.rerun()
             if c_conf.button("✅ Confirmar Posição Final", use_container_width=True):
                 chave = "p_pos" if vez == "policial" else "l_pos"
-                estado[chave] = min(60, estado[chave] + estado["passos_restantes"])
-                estado["passos_restantes"] = 0
-                finalizar_turno_casa(estado, vez)
-                st.rerun()
-    else:
-        st.warning("⏳ Aguardando jogada do outro jogador...")
-        time.sleep(2)
-        st.rerun()
-
-with col2:
-    st.subheader("📜 Histórico")
-    for linha in estado["log"][:6]:
-        st.write(linha)
