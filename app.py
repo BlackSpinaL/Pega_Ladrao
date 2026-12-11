@@ -40,94 +40,75 @@ salas = obter_salas()
 def resetar_sala(sala, manter_placar=False):
     placar = salas[sala]["placar"] if (manter_placar and sala in salas) else {"policial": 0, "ladrao": 0}
     salas[sala] = {
-        "p_pos": 1, "p_prev": 1,
-        "l_pos": 9, "l_prev": 9,
+        "p_pos": 1, "l_pos": 9,
         "turno": "policial",
+        "passos_restantes": 0,
+        "dado_rodada": 0,
         "elev": {"policial": False, "ladrao": False},
         "pular": {"policial": False, "ladrao": False},
-        "ultimo_dado": None,
-        "quem_jogou": None,
         "itens": {5: "radio", 12: "bola", 19: "carrinho", 27: "mala", 34: "biplano", 42: "dinheiro", 51: "surpresa", 56: "surpresa"},
         "vencedor": None,
         "placar": placar,
         "log": ["Perseguição iniciada! Kelly (Casa 1 - Direita) vs Harry (Casa 9)."]
     }
 
-def jogar_turno(estado, jogador):
+def finalizar_turno_casa(estado, jogador):
     nome = "Kelly" if jogador == "policial" else "Harry"
     outro = "ladrao" if jogador == "policial" else "policial"
-    estado["p_prev"], estado["l_prev"] = estado["p_pos"], estado["l_pos"]
-    estado["quem_jogou"] = jogador
+    pos = estado["p_pos" if jogador == "policial" else "l_pos"]
+    d = estado["dado_rodada"]
 
-    if estado["elev"][jogador]:
-        d = random.randint(0, 4)
-        estado["ultimo_dado"] = f"Elevador: {d}"
-        estado["elev"][jogador] = False
-        destinos = {1: 8, 2: 23, 3: 38, 4: 46}
-        if d == 0:
-            estado["log"].insert(0, f"🛗 {nome} tirou 0 no Elevador! Emperrou e ficou parado.")
-        else:
-            estado["p_pos" if jogador == "policial" else "l_pos"] = destinos[d]
-            estado["log"].insert(0, f"🛗 {nome} tirou {d} no Elevador e foi para a Casa {destinos[d]}!")
-    else:
-        d = random.randint(1, 6)
-        estado["ultimo_dado"] = d
-        chave = "p_pos" if jogador == "policial" else "l_pos"
-        estado[chave] = min(60, estado[chave] + d)
-        pos = estado[chave]
-        estado["log"].insert(0, f"🎲 {nome} tirou {d} e pulou até a Casa {pos}.")
-
-        if estado["p_pos"] < estado["l_pos"] and estado["l_pos"] < 60:
-            if pos in (8, 23, 38):
-                estado["elev"][jogador] = True
-                estado["log"].insert(0, f"🛗 {nome} parou no Elevador (Casa {pos})!")
-            elif pos in estado["itens"]:
-                item = estado["itens"][pos]
-                if item == "radio" and jogador == "policial":
-                    estado["p_pos"] = min(60, estado["p_pos"] + d)
-                    estado["log"].insert(0, f"📻 RÁDIO! Kelly avançou +{d} casas extras!")
-                elif item == "mala" and jogador == "policial":
-                    estado["l_pos"] = max(1, estado["l_pos"] - d)
-                    del estado["itens"][pos]
-                    estado["log"].insert(0, f"💼 MALA! Harry recuou -{d} casas!")
-                elif item == "dinheiro":
-                    del estado["itens"][pos]
-                    if jogador == "policial":
+    if estado["p_pos"] < estado["l_pos"] and estado["l_pos"] < 60:
+        if pos in (8, 23, 38):
+            estado["elev"][jogador] = True
+            estado["log"].insert(0, f"🛗 {nome} parou no Elevador (Casa {pos})!")
+        elif pos in estado["itens"]:
+            item = estado["itens"][pos]
+            if item == "radio" and jogador == "policial":
+                estado["p_pos"] = min(60, estado["p_pos"] + d)
+                estado["log"].insert(0, f"📻 RÁDIO! Kelly ganhou reforço e avançou +{d} casas!")
+            elif item == "mala" and jogador == "policial":
+                estado["l_pos"] = max(1, estado["l_pos"] - d)
+                del estado["itens"][pos]
+                estado["log"].insert(0, f"💼 MALA! Harry recuou -{d} casas!")
+            elif item == "dinheiro":
+                del estado["itens"][pos]
+                if jogador == "policial":
+                    estado["pular"]["ladrao"] = True
+                    estado["log"].insert(0, "💰 DINHEIRO! Harry perdeu a próxima rodada!")
+                else:
+                    estado["l_pos"] = min(60, estado["l_pos"] + 2)
+                    estado["log"].insert(0, "💰 Harry pegou o dinheiro (+2 casas)!")
+            elif item == "biplano":
+                if jogador == "policial":
+                    estado["p_pos"] = max(1, estado["p_pos"] - d)
+                    estado["log"].insert(0, f"✈️ BIPLANO! Kelly recuou -{d} casas!")
+                else:
+                    estado["l_pos"] = min(60, estado["l_pos"] + 2)
+                    estado["log"].insert(0, "✈️ Biplano deu cobertura a Harry (+2 casas)!")
+            elif item == "carrinho":
+                if jogador == "policial":
+                    estado["l_pos"] = min(60, estado["l_pos"] + d)
+                    estado["log"].insert(0, f"🛒 CARRINHO! Kelly tropeçou e Harry avançou +{d}!")
+                else:
+                    estado["l_pos"] = min(60, estado["l_pos"] + 4)
+                    estado["log"].insert(0, "🛒 Harry deslizou no carrinho (+4 casas)!")
+            elif item == "bola":
+                estado["pular"][jogador] = True
+                estado["log"].insert(0, f"🏐 BOLA DE PRAIA! {nome} perdeu a próxima rodada!")
+            elif item == "surpresa":
+                del estado["itens"][pos]
+                sorte = random.choice((True, False))
+                if jogador == "policial":
+                    estado["p_pos"] = min(60, estado["p_pos"] + 4) if sorte else max(1, estado["p_pos"] - 3)
+                    estado["log"].insert(0, "❓ SORTE! Kelly +4 casas!" if sorte else "❓ AZAR! Kelly -3 casas!")
+                else:
+                    if sorte:
+                        estado["l_pos"] = min(60, estado["l_pos"] + 3)
+                        estado["log"].insert(0, "❓ SORTE! Harry +3 casas!")
+                    else:
                         estado["pular"]["ladrao"] = True
-                        estado["log"].insert(0, "💰 DINHEIRO! Harry perdeu a próxima rodada!")
-                    else:
-                        estado["l_pos"] = min(60, estado["l_pos"] + 2)
-                        estado["log"].insert(0, "💰 Harry pegou o dinheiro (+2 casas)!")
-                elif item == "biplano":
-                    if jogador == "policial":
-                        estado["p_pos"] = max(1, estado["p_pos"] - d)
-                        estado["log"].insert(0, f"✈️ BIPLANO! Kelly recuou -{d} casas!")
-                    else:
-                        estado["l_pos"] = min(60, estado["l_pos"] + 2)
-                        estado["log"].insert(0, "✈️ Biplano deu cobertura a Harry (+2 casas)!")
-                elif item == "carrinho":
-                    if jogador == "policial":
-                        estado["l_pos"] = min(60, estado["l_pos"] + d)
-                        estado["log"].insert(0, f"🛒 CARRINHO! Kelly tropeçou e Harry avançou +{d}!")
-                    else:
-                        estado["l_pos"] = min(60, estado["l_pos"] + 4)
-                        estado["log"].insert(0, "🛒 Harry deslizou no carrinho (+4 casas)!")
-                elif item == "bola":
-                    estado["pular"][jogador] = True
-                    estado["log"].insert(0, f"🏐 BOLA DE PRAIA! {nome} perdeu a próxima rodada!")
-                elif item == "surpresa":
-                    del estado["itens"][pos]
-                    sorte = random.choice((True, False))
-                    if jogador == "policial":
-                        estado["p_pos"] = min(60, estado["p_pos"] + 4) if sorte else max(1, estado["p_pos"] - 3)
-                        estado["log"].insert(0, "❓ SORTE! Kelly +4 casas!" if sorte else "❓ AZAR! Kelly -3 casas!")
-                    else:
-                        if sorte:
-                            estado["l_pos"] = min(60, estado["l_pos"] + 3)
-                            estado["log"].insert(0, "❓ SORTE! Harry +3 casas!")
-                        else:
-                            estado["pular"]["ladrao"] = True
-                            estado["log"].insert(0, "❓ AZAR! Harry perdeu 1 turno!")
+                        estado["log"].insert(0, "❓ AZAR! Harry perdeu 1 turno!")
 
     if estado["p_pos"] >= estado["l_pos"]:
         estado["vencedor"] = "policial"
@@ -164,35 +145,39 @@ if st.sidebar.button("🔄 Nova Partida", use_container_width=True):
 
 st.sidebar.divider()
 st.sidebar.caption("1º e 3º Andar: Direita -> Esquerda | 2º Andar e Terraço: Esquerda -> Direita")
-st.sidebar.caption("Elevadores (8, 23, 38): Dado 0-4 | Rádio: +dado | Mala: -dado | Dinheiro: Pula vez | Biplano: -dado | Carrinho: +dado | Bola: Pula vez")
+st.sidebar.caption("Use as setas do teclado (⬅️ ➡️ ⬆️) após rolar o dado para pular de casa em casa!")
+
+vez = estado["turno"]
+pode_jogar = (papel == "ambos" or vez == papel) and (estado["vencedor"] is None)
 
 dados_js = json.dumps({
     "bg": bg_b64, "sprites": sprites_b64,
-    "p_prev": estado["p_prev"], "p_pos": estado["p_pos"],
-    "l_prev": estado["l_prev"], "l_pos": estado["l_pos"],
-    "itens": estado["itens"], "dado": estado["ultimo_dado"],
-    "quem": estado["quem_jogou"]
+    "p_pos": estado["p_pos"], "l_pos": estado["l_pos"],
+    "itens": estado["itens"], "passos": estado["passos_restantes"],
+    "vez": vez, "pode_andar": pode_jogar and estado["passos_restantes"] > 0
 })
 
 html_tabuleiro = f"""
-<div style="position:relative; width:100%; max-width:1100px; margin:auto; font-family:sans-serif;">
+<div id="game-wrap" tabindex="0" style="position:relative; width:100%; max-width:1100px; margin:auto; font-family:sans-serif; outline:none;">
   <img id="bg" style="width:100%; border-radius:10px; display:block;" />
   <div id="layer" style="position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none;"></div>
-  <div id="dice-box" style="display:none; position:absolute; top:12px; right:16px; background:rgba(0,0,0,0.85); color:#ffd700; padding:10px 18px; border-radius:12px; font-size:24px; font-weight:bold; border:2px solid #ffd700; z-index:20;"></div>
+  <div id="hud-msg" style="display:none; position:absolute; top:12px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,0.88); color:#ffd700; padding:10px 22px; border-radius:12px; font-size:18px; font-weight:bold; border:2px solid #ffd700; z-index:30; text-align:center;"></div>
 </div>
 <script>
 const data = {dados_js};
 document.getElementById("bg").src = "data:image/png;base64," + data.bg;
 const layer = document.getElementById("layer");
+const wrap = document.getElementById("game-wrap");
+const hud = document.getElementById("hud-msg");
 
 function getCoord(casa) {{
   casa = Math.max(1, Math.min(60, casa));
   const andar = Math.floor((casa - 1) / 15);
   const pos = (casa - 1) % 15;
-  const yList =;
+  const yList = new Array(79, 57, 35, 15);
   const y = yList[andar];
   const x = (andar === 0 || andar === 2) ? (89 - (pos / 14) * 80) : (9 + (pos / 14) * 80);
-  return {{x, y}};
+  return {{x, y, andar}};
 }}
 
 for (let c = 1; c <= 60; c++) {{
@@ -200,7 +185,7 @@ for (let c = 1; c <= 60; c++) {{
   const dot = document.createElement("div");
   const elev = (c === 8 || c === 23 || c === 38);
   dot.innerText = c;
-  dot.style.cssText = `position:absolute; left:${{pt.x}}%; top:${{pt.y + 4}}%; transform:translate(-50%,-50%); width:22px; height:22px; border-radius:50%; background:${{elev ? '#ffd700' : 'rgba(255,255,255,0.9)'}}; color:#000; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center; border:2px solid #111; box-shadow:0 1px 3px rgba(0,0,0,0.6);`;
+  dot.style.cssText = `position:absolute; left:${{pt.x}}%; top:${{pt.y + 4}}%; transform:translate(-50%,-50%); width:22px; height:22px; border-radius:50%; background:${{elev ? '#ffd700' : 'rgba(255,255,255,0.92)'}}; color:#000; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center; border:2px solid #111; box-shadow:0 1px 3px rgba(0,0,0,0.6);`;
   layer.appendChild(dot);
 }}
 
@@ -216,42 +201,64 @@ function criarChar(tipo, casa, offset) {{
   const pt = getCoord(casa);
   const img = document.createElement("img");
   img.src = "data:image/png;base64," + data.sprites[tipo];
-  img.style.cssText = `position:absolute; left:calc(${{pt.x}}% + ${{offset}}px); top:${{pt.y - 2}}%; transform:translate(-50%,-50%); width:5.8%; z-index:10; transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);`;
+  img.style.cssText = `position:absolute; left:calc(${{pt.x}}% + ${{offset}}px); top:${{pt.y - 2}}%; transform:translate(-50%,-50%); width:5.8%; z-index:10; transition: left 0.2s ease, top 0.16s cubic-bezier(0.2, 1.8, 0.4, 1);`;
   layer.appendChild(img);
   return img;
 }}
 
-const elL = criarChar("ladrao", data.l_prev, 6);
-const elP = criarChar("policial", data.p_prev, -6);
+const elL = criarChar("ladrao", data.l_pos, 6);
+const elP = criarChar("policial", data.p_pos, -6);
 
-function animarPassos(el, de, para, offset) {{
-  if (de === para) return;
-  const passo = para > de ? 1 : -1;
-  let atual = de;
-  const timer = setInterval(() => {{
-    atual += passo;
-    const pt = getCoord(atual);
-    el.style.left = `calc(${{pt.x}}% + ${{offset}}px)`;
-    el.style.top = `${{pt.y - 5}}%`;
-    setTimeout(() => {{ el.style.top = `${{pt.y - 2}}%`; }}, 120);
-    if (atual === para) clearInterval(timer);
-  }}, 280);
+let passosRest = data.passos;
+let casaAtual = data.vez === "policial" ? data.p_pos : data.l_pos;
+const elAtivo = data.vez === "policial" ? elP : elL;
+const offsetAtivo = data.vez === "policial" ? -6 : 6;
+
+function proximaSeta(casa) {{
+  if (casa === 15 || casa === 30 || casa === 45) return "ArrowUp";
+  const andar = Math.floor((casa - 1) / 15);
+  return (andar === 0 || andar === 2) ? "ArrowLeft" : "ArrowRight";
 }}
 
-if (data.dado !== null) {{
-  const dBox = document.getElementById("dice-box");
-  dBox.style.display = "block";
-  let ticks = 0;
-  const dTimer = setInterval(() => {{
-    ticks++;
-    dBox.innerText = "🎲 " + (Math.floor(Math.random() * 6) + 1);
-    if (ticks >= 7) {{
-      clearInterval(dTimer);
-      dBox.innerText = "🎲 Tirou: " + data.dado;
-      animarPassos(elP, data.p_prev, data.p_pos, -6);
-      animarPassos(elL, data.l_prev, data.l_pos, 6);
+function atualizarHud() {{
+  if (!data.pode_andar || passosRest <= 0) {{ hud.style.display = "none"; return; }}
+  const seta = proximaSeta(casaAtual);
+  const icone = seta === "ArrowLeft" ? "⬅️ Esquerda" : (seta === "ArrowRight" ? "➡️ Direita" : "⬆️ Subir Escada");
+  hud.style.display = "block";
+  hud.innerText = `Passos restantes: ${{passosRest}} | Aperte ${{icone}} no teclado!`;
+}}
+
+function darUmPasso(tecla) {{
+  if (!data.pode_andar || passosRest <= 0) return;
+  const esperada = proximaSeta(casaAtual);
+  if (tecla !== esperada) return;
+  passosRest--;
+  casaAtual = Math.min(60, casaAtual + 1);
+  const pt = getCoord(casaAtual);
+  elAtivo.style.left = `calc(${{pt.x}}% + ${{offsetAtivo}}px)`;
+  elAtivo.style.top = `${{pt.y - 7}}%`;
+  setTimeout(() => {{ elAtivo.style.top = `${{pt.y - 2}}%`; }}, 140);
+  atualizarHud();
+  if (passosRest === 0 || casaAtual === 60 || (data.vez === "policial" && casaAtual >= data.l_pos)) {{
+    hud.innerText = "Confirmando jogada...";
+    setTimeout(() => {{
+      const btns = window.parent.document.querySelectorAll("button");
+      for (const b of btns) {{
+        if (b.innerText.includes("Confirmar Posição")) {{ b.click(); break; }}
+      }}
+    }}, 350);
+  }}
+}}
+
+if (data.pode_andar) {{
+  atualizarHud();
+  wrap.focus();
+  window.addEventListener("keydown", (e) => {{
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp") {{
+      e.preventDefault();
+      darUmPasso(e.key);
     }}
-  }}, 90);
+  }});
 }}
 </script>
 """
@@ -264,18 +271,48 @@ with col1:
     st.write(f"**Posição:** 👮 Kelly: Casa `{estado['p_pos']}` | 🦹 Harry: Casa `{estado['l_pos']}`")
     if estado["vencedor"]:
         st.success("🎉 Kelly prendeu o ladrão!" if estado["vencedor"] == "policial" else "🚨 Harry escapou pelo terraço!")
-    else:
-        vez = estado["turno"]
-        if papel == "ambos" or vez == papel:
-            nome_vez = "👮 Kelly" if vez == "policial" else "🦹 Harry"
+    elif pode_jogar:
+        nome_vez = "👮 Kelly" if vez == "policial" else "🦹 Harry"
+        if estado["passos_restantes"] == 0:
             txt = f"🛗 Rolar Elevador (0-4) — {nome_vez}" if estado["elev"][vez] else f"🎲 Rolar Dado (1-6) — {nome_vez}"
             if st.button(txt, type="primary", use_container_width=True):
-                jogar_turno(estado, vez)
+                if estado["elev"][vez]:
+                    d = random.randint(0, 4)
+                    estado["elev"][vez] = False
+                    destinos = {1: 8, 2: 23, 3: 38, 4: 46}
+                    if d == 0:
+                        estado["log"].insert(0, f"🛗 {nome_vez} tirou 0 no Elevador! Emperrou.")
+                    else:
+                        estado["p_pos" if vez == "policial" else "l_pos"] = destinos[d]
+                        estado["log"].insert(0, f"🛗 {nome_vez} tirou {d} e foi para a Casa {destinos[d]}!")
+                    finalizar_turno_casa(estado, vez)
+                else:
+                    d = random.randint(1, 6)
+                    estado["dado_rodada"] = d
+                    estado["passos_restantes"] = d
+                    estado["log"].insert(0, f"🎲 {nome_vez} tirou {d}! Use as setas direcionais para andar.")
                 st.rerun()
         else:
-            st.warning("⏳ Aguardando jogada do outro jogador...")
-            time.sleep(2)
-            st.rerun()
+            st.info(f"⌨️ Clique na imagem acima e use as **setas do teclado** (⬅️ ➡️ ⬆️) para dar **{estado['passos_restantes']}** passos!")
+            c_step, c_conf = st.columns(2)
+            if c_step.button("🦘 Dar 1 Pulo (Celular/Mouse)", use_container_width=True):
+                chave = "p_pos" if vez == "policial" else "l_pos"
+                estado[chave] = min(60, estado[chave] + 1)
+                estado["passos_restantes"] -= 1
+                if estado["passos_restantes"] == 0 or estado[chave] >= 60 or (vez == "policial" and estado["p_pos"] >= estado["l_pos"]):
+                    estado["passos_restantes"] = 0
+                    finalizar_turno_casa(estado, vez)
+                st.rerun()
+            if c_conf.button("✅ Confirmar Posição Final", use_container_width=True):
+                chave = "p_pos" if vez == "policial" else "l_pos"
+                estado[chave] = min(60, estado[chave] + estado["passos_restantes"])
+                estado["passos_restantes"] = 0
+                finalizar_turno_casa(estado, vez)
+                st.rerun()
+    else:
+        st.warning("⏳ Aguardando jogada do outro jogador...")
+        time.sleep(2)
+        st.rerun()
 
 with col2:
     st.subheader("📜 Histórico")
