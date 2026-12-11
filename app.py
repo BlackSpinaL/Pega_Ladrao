@@ -189,10 +189,23 @@ function getCoord(casa) {{
   const yList = new Array(79, 57, 35, 15);
   const y = yList[andar];
   const indoEsquerda = (andar === 0 || andar === 2);
-  const x = indoEsquerda ? (89 - (pos / 14) * 76) : (13 + (pos / 14) * 76);
-  return {{x, y, dir: indoEsquerda ? -1 : 1}};
-}}
 
+  if (andar < 3) {{
+    // Centro exato do elevador em x = 55.8% (pos === 7 -> casas 8, 23, 38)
+    let x;
+    if (pos === 7) {{
+      x = 55.8;
+    }} else if (indoEsquerda) {{
+      x = pos < 7 ? (89.0 - (pos / 7) * 33.2) : (55.8 - ((pos - 7) / 6) * 34.3);
+    }} else {{
+      x = pos < 7 ? (13.0 + (pos / 7) * 42.8) : (55.8 + ((pos - 7) / 6) * 21.2);
+    }}
+    return {{x, y, dir: indoEsquerda ? -1 : 1}};
+  }}
+
+  const x = 13 + (pos / 14) * 76;
+  return {{x, y, dir: 1}};
+}}
 for (let c = 1; c <= 60; c++) {{
   const pt = getCoord(c);
   const dot = document.createElement("div");
@@ -241,6 +254,19 @@ function atualizarHud() {{
   hud.innerText = `Passos restantes: ${{passosRest}} | Aperte ${{icone}} no teclado!`;
 }}
 
+function finalizarAuto() {{
+  hud.innerText = "Passando a vez...";
+  setTimeout(() => {{
+    const btns = window.parent.document.querySelectorAll("button");
+    for (const b of btns) {{
+      if (b.textContent && b.textContent.indexOf("SYNC_PASSOS") !== -1) {{
+        b.click();
+        break;
+      }}
+    }}
+  }}, 350);
+}}
+
 function darUmPasso(tecla) {{
   if (!data.pode_andar || passosRest <= 0) return;
   const esperada = proximaSeta(casaAtual);
@@ -254,13 +280,7 @@ function darUmPasso(tecla) {{
   setTimeout(() => {{ elAtivo.style.top = `${{pt.y - 2}}%`; }}, 140);
   atualizarHud();
   if (passosRest === 0 || casaAtual === 60 || (data.vez === "policial" && casaAtual >= data.l_pos)) {{
-    hud.innerText = "Confirmando jogada...";
-    setTimeout(() => {{
-      const btns = window.parent.document.querySelectorAll("button");
-      for (const b of btns) {{
-        if (b.innerText.includes("Confirmar Posição")) {{ b.click(); break; }}
-      }}
-    }}, 350);
+    finalizarAuto();
   }}
 }}
 
@@ -322,8 +342,7 @@ with col1:
                 st.rerun()
         else:
             st.info(f"⌨️ Clique na imagem acima e use as **setas do teclado** (⬅️ ➡️ ⬆️) para dar **{estado['passos_restantes']}** passos!")
-            c_step, c_conf = st.columns(2)
-            if c_step.button("🦘 Dar 1 Pulo (Celular/Mouse)", use_container_width=True):
+            if st.button("🦘 Dar 1 Pulo (Celular/Mouse)", use_container_width=True):
                 chave = "p_pos" if vez == "policial" else "l_pos"
                 estado[chave] = min(60, estado[chave] + 1)
                 estado["passos_restantes"] -= 1
@@ -331,5 +350,18 @@ with col1:
                     estado["passos_restantes"] = 0
                     finalizar_turno_casa(estado, vez)
                 st.rerun()
-            if c_conf.button("✅ Confirmar Posição Final", use_container_width=True):
+            if st.button("SYNC_PASSOS"):
                 chave = "p_pos" if vez == "policial" else "l_pos"
+                estado[chave] = min(60, estado[chave] + estado["passos_restantes"])
+                estado["passos_restantes"] = 0
+                finalizar_turno_casa(estado, vez)
+                st.rerun()
+    else:
+        st.warning("⏳ Aguardando jogada do outro jogador...")
+        time.sleep(2)
+        st.rerun()
+
+with col2:
+    st.subheader("📜 Histórico")
+    for linha in estado["log"][:6]:
+        st.write(linha)
