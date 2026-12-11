@@ -130,7 +130,7 @@ st.sidebar.title("🕹️ Sala Online")
 sala = st.sidebar.text_input("Código da Sala:", value="SALA1").strip().upper()
 papel = st.sidebar.radio("Seu Personagem:", ("ambos", "policial", "ladrao"), format_func=lambda x: {"ambos": "Modo Teste (Controlar Ambos)", "policial": "👮 Keystone Kelly (Policial)", "ladrao": "🦹 Harry Hooligan (Ladrão)"}[x])
 
-if sala not in salas:
+if sala not in salas or "passos_restantes" not in salas[sala]:
     resetar_sala(sala)
 estado = salas[sala]
 
