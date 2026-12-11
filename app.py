@@ -18,7 +18,6 @@ def carregar_assets():
     col_w = w // 3
     row_h = h // 3
     
-    # Mapeamento da grade 3x3 da imagem sprites.png
     nomes = [
         "policial", "ladrao", "radio",
         "mala", "dinheiro", "biplano",
@@ -29,7 +28,6 @@ def carregar_assets():
     idx = 0
     for r in range(3):
         for c in range(3):
-            # Recorta a célula evitando o número no canto superior esquerdo
             left = c * col_w + int(col_w * 0.18)
             top = r * row_h + int(row_h * 0.08)
             right = (c + 1) * col_w - int(col_w * 0.05)
@@ -37,7 +35,6 @@ def carregar_assets():
             
             crop = sheet.crop((left, top, right, bottom))
             
-            # Remove o fundo branco tornando-o transparente
             datas = crop.getdata()
             new_data = []
             for item in datas:
@@ -47,7 +44,6 @@ def carregar_assets():
                     new_data.append(item)
             crop.putdata(new_data)
             
-            # Redimensiona proporcionalmente ao cenário
             tamanho = (68, 68) if nomes[idx] in ["policial", "ladrao"] else (48, 48)
             sprites[nomes[idx]] = crop.resize(tamanho, Image.Resampling.LANCZOS)
             idx += 1
@@ -60,14 +56,12 @@ def carregar_assets():
 def obter_coordenadas(casa, w, h):
     """Converte a casa (1 a 60) em coordenadas (X, Y) proporcionais à imagem."""
     casa = max(1, min(60, casa))
-    andar = (casa - 1) // 15  # 0 = 1º andar, 1 = 2º, 2 = 3º, 3 = Terraço
-    pos_no_andar = (casa - 1) % 15  # 0 a 14
+    andar = (casa - 1) // 15
+    pos_no_andar = (casa - 1) % 15
     
-    # Alturas Y relativas aos 4 pisos da imagem (de baixo para cima)
     y_andares = [0.78, 0.56, 0.34, 0.14]
     y = int(h * y_andares[andar])
     
-    # Posição X vai da esquerda (8%) até a direita (90%)
     x_pct = 0.08 + (pos_no_andar / 14.0) * 0.82
     x = int(w * x_pct)
     return x, y
@@ -86,19 +80,19 @@ def criar_ou_resetar_sala(codigo_sala, manter_placar=False):
     salas[codigo_sala] = {
         "policial_pos": 1,
         "ladrao_pos": 9,
-        "turno": "policial",  # 'policial' ou 'ladrao'
+        "turno": "policial",
         "policial_elevador": False,
         "ladrao_elevador": False,
         "pular_turno": {"policial": False, "ladrao": False},
         "itens": {
-            5: "radio",      # 1º Andar: Rádio Antigo (Ajuda Policial)
-            12: "bola",      # 1º Andar: Bola de Praia (Perde 1 turno)
-            19: "carrinho",  # 2º Andar: Carrinho (Favorece Ladrão)
-            27: "mala",      # 2º Andar: Mala Roubada (Ajuda Policial)
-            34: "biplano",   # 3º Andar: Biplano (Favorece Ladrão)
-            42: "dinheiro",  # 3º Andar: Saco de Dinheiro (Ajuda Policial)
-            51: "surpresa",  # Terraço: Bloco Surpresa (?)
-            56: "surpresa"   # Terraço: Bloco Surpresa (?)
+            5: "radio",
+            12: "bola",
+            19: "carrinho",
+            27: "mala",
+            34: "biplano",
+            42: "dinheiro",
+            51: "surpresa",
+            56: "surpresa"
         },
         "vencedor": None,
         "placar": placar_atual,
@@ -210,7 +204,6 @@ def executar_jogada(estado, jogador):
     nome_jogador = "👮 Kelly" if jogador == "policial" else "🦹 Harry"
     proximo = "ladrao" if jogador == "policial" else "policial"
 
-    # Verifica se está no modo Elevador (Dado 0 a 4)
     if estado[f"{jogador}_elevador"]:
         dado_elev = random.randint(0, 4)
         estado[f"{jogador}_elevador"] = False
@@ -223,21 +216,43 @@ def executar_jogada(estado, jogador):
             nome_andar = f"{dado_elev}º Andar" if dado_elev <= 3 else "Terraço"
             registrar_log(estado, f"🛗 {nome_jogador} tirou {dado_elev} no Elevador e foi direto para o {nome_andar} (Casa {nova_casa})!")
     else:
-        # Dado normal (1 a 6)
         dado = random.randint(1, 6)
         estado[f"{jogador}_pos"] += dado
         registrar_log(estado, f"🎲 {nome_jogador} tirou {dado} e foi para a Casa {min(60, estado[f'{jogador}_pos'])}.")
         if not checar_vitoria(estado):
             aplicar_efeito_casa(estado, jogador, dado)
 
-    # Checa vitória após efeitos
     if checar_vitoria(estado):
         return
 
-    # Passa o turno (verificando se o próximo jogador deve pular a vez)
     if estado["pular_turno"][proximo]:
         estado["pular_turno"][proximo] = False
         nome_prox = "👮 Kelly" if proximo == "policial" else "🦹 Harry"
         registrar_log(estado, f"⏭️ {nome_prox} perdeu a vez por causa do obstáculo! Jogue novamente.")
     else:
         estado["turno"] = proximo
+
+# ==========================================
+# 5. RENDERIZAÇÃO DO TABULEIRO VISUAL
+# ==========================================
+def renderizar_tabuleiro(estado, bg, sprites):
+    img = bg.copy()
+    w, h = img.size
+    draw = ImageDraw.Draw(img)
+
+    # Desenha marcações sutis das 60 casas no chão
+    for c in range(1, 61):
+        cx, cy = obter_coordenadas(c, w, h)
+        cor = (255, 215, 0, 220) if c in [8, 23, 38] else (255, 255, 255, 130)
+        raio = 7 if c in [8, 23, 38] else 4
+        draw.ellipse((cx - raio, cy + 22 - raio, cx + raio, cy + 22 + raio), fill=cor, outline=(0, 0, 0, 180))
+
+    # Desenha os itens ativos no mapa
+    for casa, tipo in estado["itens"].items():
+        ix, iy = obter_coordenadas(casa, w, h)
+        sp = sprites[tipo]
+        img.paste(sp, (ix - sp.width // 2, iy - sp.height // 2), sp)
+
+    # Desenha Ladrão e Policial
+    lx, ly = obter_coordenadas(estado["ladrao_pos"], w, h)
+    sp_l = sprites["ladrao"]
