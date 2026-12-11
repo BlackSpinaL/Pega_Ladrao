@@ -50,7 +50,7 @@ def resetar_sala(sala, manter_placar=False):
         "itens": {5: "radio", 12: "bola", 19: "carrinho", 27: "mala", 34: "biplano", 42: "dinheiro", 51: "surpresa", 56: "surpresa"},
         "vencedor": None,
         "placar": placar,
-        "ultimo_evento": "🚨 Perseguição iniciada! Kelly (Casa 1) vs Harry (Casa 9)."
+        "ultimo_evento": "🚨 Perseguição iniciada! Policial (Casa 1) vs Ladrão (Casa 9)."
     }
 
 def passar_turno(estado, jogador):
@@ -58,20 +58,20 @@ def passar_turno(estado, jogador):
     if estado["p_pos"] >= estado["l_pos"]:
         estado["vencedor"] = "policial"
         estado["placar"]["policial"] += 1
-        estado["ultimo_evento"] = "🚔 CAPTURADO! Kelly prendeu Harry Hooligan!"
+        estado["ultimo_evento"] = "🚔 CAPTURADO! Policial prendeu Ladrão Hooligan!"
     elif estado["l_pos"] >= 60:
         estado["l_pos"] = 60
         estado["vencedor"] = "ladrao"
         estado["placar"]["ladrao"] += 1
-        estado["ultimo_evento"] = "🏃 FUGA! Harry Hooligan escapou pelo terraço!"
+        estado["ultimo_evento"] = "🏃 FUGA! Ladrão Hooligan escapou pelo terraço!"
     elif estado["pular"][outro]:
         estado["pular"][outro] = False
-        estado["ultimo_evento"] = f"⏭️ {'Kelly' if outro == 'policial' else 'Harry'} perdeu a vez por causa do obstáculo!"
+        estado["ultimo_evento"] = f"⏭️ {'Policial' if outro == 'policial' else 'Ladrão'} perdeu a vez por causa do obstáculo!"
     else:
         estado["turno"] = outro
 
 def finalizar_turno_casa(estado, jogador):
-    nome = "Kelly" if jogador == "policial" else "Harry"
+    nome = "Policial" if jogador == "policial" else "Ladrão"
     pos = estado["p_pos" if jogador == "policial" else "l_pos"]
     d = estado["dado_rodada"]
 
@@ -84,33 +84,33 @@ def finalizar_turno_casa(estado, jogador):
             item = estado["itens"][pos]
             if item == "radio" and jogador == "policial":
                 estado["p_pos"] = min(60, estado["p_pos"] + d)
-                estado["ultimo_evento"] = f"📻 RÁDIO! Kelly ganhou reforço e avançou +{d} casas!"
+                estado["ultimo_evento"] = f"📻 RÁDIO! Policial ganhou reforço e avançou +{d} casas!"
             elif item == "mala" and jogador == "policial":
                 estado["l_pos"] = max(1, estado["l_pos"] - d)
                 del estado["itens"][pos]
-                estado["ultimo_evento"] = f"💼 MALA! Harry recuou -{d} casas!"
+                estado["ultimo_evento"] = f"💼 MALA! Ladrão recuou -{d} casas!"
             elif item == "dinheiro":
                 del estado["itens"][pos]
                 if jogador == "policial":
                     estado["pular"]["ladrao"] = True
-                    estado["ultimo_evento"] = "💰 DINHEIRO! Harry perdeu a próxima rodada!"
+                    estado["ultimo_evento"] = "💰 DINHEIRO! Ladrão perdeu a próxima rodada!"
                 else:
                     estado["l_pos"] = min(60, estado["l_pos"] + 2)
-                    estado["ultimo_evento"] = "💰 Harry pegou o dinheiro (+2 casas)!"
+                    estado["ultimo_evento"] = "💰 Ladrão pegou o dinheiro (+2 casas)!"
             elif item == "biplano":
                 if jogador == "policial":
                     estado["p_pos"] = max(1, estado["p_pos"] - d)
-                    estado["ultimo_evento"] = f"✈️ BIPLANO! Kelly recuou -{d} casas!"
+                    estado["ultimo_evento"] = f"✈️ BIPLANO! Policial recuou -{d} casas!"
                 else:
                     estado["l_pos"] = min(60, estado["l_pos"] + 2)
-                    estado["ultimo_evento"] = "✈️ Biplano deu cobertura a Harry (+2 casas)!"
+                    estado["ultimo_evento"] = "✈️ Biplano deu cobertura a Ladrão (+2 casas)!"
             elif item == "carrinho":
                 if jogador == "policial":
                     estado["l_pos"] = min(60, estado["l_pos"] + d)
-                    estado["ultimo_evento"] = f"🛒 CARRINHO! Kelly tropeçou e Harry avançou +{d}!"
+                    estado["ultimo_evento"] = f"🛒 CARRINHO! Policial tropeçou e Ladrão avançou +{d}!"
                 else:
                     estado["l_pos"] = min(60, estado["l_pos"] + 4)
-                    estado["ultimo_evento"] = "🛒 Harry deslizou no carrinho (+4 casas)!"
+                    estado["ultimo_evento"] = "🛒 Ladrão deslizou no carrinho (+4 casas)!"
             elif item == "bola":
                 estado["pular"][jogador] = True
                 estado["ultimo_evento"] = f"🏐 BOLA DE PRAIA! {nome} perdeu a próxima rodada!"
@@ -119,21 +119,21 @@ def finalizar_turno_casa(estado, jogador):
                 sorte = random.choice((True, False))
                 if jogador == "policial":
                     estado["p_pos"] = min(60, estado["p_pos"] + 4) if sorte else max(1, estado["p_pos"] - 3)
-                    estado["ultimo_evento"] = "❓ SORTE! Kelly +4 casas!" if sorte else "❓ AZAR! Kelly -3 casas!"
+                    estado["ultimo_evento"] = "❓ SORTE! Policial +4 casas!" if sorte else "❓ AZAR! Policial -3 casas!"
                 else:
                     if sorte:
                         estado["l_pos"] = min(60, estado["l_pos"] + 3)
-                        estado["ultimo_evento"] = "❓ SORTE! Harry +3 casas!"
+                        estado["ultimo_evento"] = "❓ SORTE! Ladrão +3 casas!"
                     else:
                         estado["pular"]["ladrao"] = True
-                        estado["ultimo_evento"] = "❓ AZAR! Harry perdeu 1 turno!"
+                        estado["ultimo_evento"] = "❓ AZAR! Ladrão perdeu 1 turno!"
 
     passar_turno(estado, jogador)
 bg_b64, sprites_b64 = carregar_assets_b64()
 
 st.sidebar.title("🕹️ Sala Online")
 sala = st.sidebar.text_input("Código da Sala:", value="SALA1").strip().upper()
-papel = st.sidebar.radio("Seu Personagem:", ("ambos", "policial", "ladrao"), format_func=lambda x: {"ambos": "Modo Teste (Controlar Ambos)", "policial": "👮 Keystone Kelly (Policial)", "ladrao": "🦹 Harry Hooligan (Ladrão)"}[x])
+papel = st.sidebar.radio("Seu Personagem:", ("ambos", "policial", "ladrao"), format_func=lambda x: {"ambos": "Modo Teste (Controlar Ambos)", "policial": "👮 Keystone Policial (Policial)", "ladrao": "🦹 Ladrão Hooligan (Ladrão)"}[x])
 
 if sala not in salas or "ultimo_evento" not in salas[sala]:
     resetar_sala(sala)
@@ -141,8 +141,8 @@ estado = salas[sala]
 
 st.sidebar.divider()
 c1, c2 = st.sidebar.columns(2)
-c1.metric("👮 Kelly", estado["placar"]["policial"])
-c2.metric("🦹 Harry", estado["placar"]["ladrao"])
+c1.metric("👮 Policial", estado["placar"]["policial"])
+c2.metric("🦹 Ladrão", estado["placar"]["ladrao"])
 
 if st.sidebar.button("🔄 Nova Partida", use_container_width=True):
     resetar_sala(sala, manter_placar=True)
@@ -298,11 +298,11 @@ col1, col2 = st.columns([1, 1.3])
 with col1:
     st.subheader("🎮 Controles da Partida")
     st.info(estado["ultimo_evento"])
-    st.write(f"**Posição:** 👮 Kelly: Casa `{estado['p_pos']}` | 🦹 Harry: Casa `{estado['l_pos']}`")
+    st.write(f"**Posição:** 👮 Policial: Casa `{estado['p_pos']}` | 🦹 Ladrão: Casa `{estado['l_pos']}`")
     if estado["vencedor"]:
-        st.success("🎉 Kelly prendeu o ladrão!" if estado["vencedor"] == "policial" else "🚨 Harry escapou pelo terraço!")
+        st.success("🎉 Policial prendeu o ladrão!" if estado["vencedor"] == "policial" else "🚨 Ladrão escapou pelo terraço!")
     elif pode_jogar:
-        nome_vez = "👮 Kelly" if vez == "policial" else "🦹 Harry"
+        nome_vez = "👮 Policial" if vez == "policial" else "🦹 Ladrão"
         if estado["decisao_elevador"]:
             st.warning(f"🛗 **{nome_vez}** está na porta do Elevador! O que deseja fazer?")
             ce1, ce2 = st.columns(2)
@@ -364,14 +364,14 @@ with col1:
 with col2:
     st.subheader("📖 Regras & Poderes dos Objetos")
     st.markdown("""
-* **Objetivo:** 👮 **Kelly** prende **Harry** se cair na mesma casa ou ultrapassar. 🦹 **Harry** vence ao chegar na **Casa 60**.
+* **Objetivo:** 👮 **Policial** prende **Ladrão** se cair na mesma casa ou ultrapassar. 🦹 **Ladrão** vence ao chegar na **Casa 60**.
 * **Movimentação:** 1º e 3º andar vão da **Direita → Esquerda**; 2º andar e Terraço vão da **Esquerda → Direita**.
 * **🛗 Elevador (Casas 8, 23, 38):** Você escolhe se entra. No turno seguinte, rola dado de **0 a 4** (`0`=trava, `1-3`=andares, `4`=Terraço).
-* **📻 Rádio Antigo (Casa 5):** Kelly aciona reforços e avança **+dado** extra.
+* **📻 Rádio Antigo (Casa 5):** Policial aciona reforços e avança **+dado** extra.
 * **🏐 Bola de Praia (Casa 12):** Quem cair escorrega e **perde 1 rodada**.
-* **🛒 Carrinho (Casa 19):** Se Kelly cair, Harry ganha **+dado**; se Harry cair, desliza **+4 casas**.
-* **💼 Mala Roubada (Casa 27):** Se Kelly pegar, Harry recua **-dado**; se Harry pegar, o item some.
-* **✈️ Biplano (Casa 34):** Se Kelly cair, recua **-dado**; se Harry cair, avança **+2 casas**.
-* **💰 Saco de Dinheiro (Casa 42):** Se Kelly pegar, Harry **perde 1 rodada**; se Harry pegar, avança **+2 casas**.
+* **🛒 Carrinho (Casa 19):** Se Policial cair, Ladrão ganha **+dado**; se Ladrão cair, desliza **+4 casas**.
+* **💼 Mala Roubada (Casa 27):** Se Policial pegar, Ladrão recua **-dado**; se Ladrão pegar, o item some.
+* **✈️ Biplano (Casa 34):** Se Policial cair, recua **-dado**; se Ladrão cair, avança **+2 casas**.
+* **💰 Saco de Dinheiro (Casa 42):** Se Policial pegar, Ladrão **perde 1 rodada**; se Ladrão pegar, avança **+2 casas**.
 * **❓ Bloco Surpresa (Casas 51, 56):** Sorte ou azar aleatório na reta final do Terraço!
 """)
